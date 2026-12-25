@@ -18,8 +18,6 @@ targets:
     sources:
       - path: PocketSky
       - path: Shared
-    entitlements:
-      path: PocketSky/PocketSky.entitlements
     info:
       path: PocketSky/Info.plist
       properties:
@@ -55,6 +53,7 @@ targets:
         SKIP_INSTALL: NO
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Apple Distribution"
+        CODE_SIGN_ENTITLEMENTS: PocketSky/PocketSky.entitlements
         PROVISIONING_PROFILE_SPECIFIER: "$(POCKETSKY_PROFILE)"
     scheme:
       gatherCoverageData: false
@@ -67,8 +66,6 @@ targets:
     sources:
       - path: PocketSkyWidget
       - path: Shared
-    entitlements:
-      path: PocketSkyWidget/PocketSkyWidget.entitlements
     info:
       path: PocketSkyWidget/Info.plist
       properties:
@@ -89,6 +86,7 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Apple Distribution"
+        CODE_SIGN_ENTITLEMENTS: PocketSkyWidget/PocketSkyWidget.entitlements
         PROVISIONING_PROFILE_SPECIFIER: "$(POCKETSKY_WIDGET_PROFILE)"
 
   PocketSkyTests:
