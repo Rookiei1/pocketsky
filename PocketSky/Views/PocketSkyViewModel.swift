@@ -1,4 +1,5 @@
 import Combine
+import CoreLocation
 import Foundation
 import SwiftUI
 import UIKit
@@ -7,7 +8,12 @@ import WidgetKit
 @MainActor
 final class PocketSkyViewModel: ObservableObject {
     @Published var activeWorldID: DioramaWorldID = .tokyo
+    @Published var selectedWorlds: [DioramaWorldID] = DioramaWorldID.allCases
     @Published var snapshots: [DioramaWorldID: WorldWeatherSnapshot] = [:]
+    @Published var localWeatherSnapshot: WorldWeatherSnapshot?
+    @Published var homeCity: CityPreset?
+
+    @Published var weatherMode: WeatherFeedMode = .localWeather
     @Published var displayHour: Double = 2.5
     @Published var displayWeather: WeatherKind = .rain
     @Published var zermattSelectedDayIndex: Int = 4
@@ -15,11 +21,7 @@ final class PocketSkyViewModel: ObservableObject {
 
     @Published var isPlayingDay: Bool = false
     @Published var isAudioEnabled: Bool = false
-    @Published var isGodModeOverride: Bool = false
     @Published var isSyncingLive: Bool = false
-    @Published var isUsingLocalCity: Bool = false
-    @Published var localCityLabel: String?
-
     @Published var toastMessage: String?
 
     let sceneController = DioramaSceneController()
@@ -36,79 +38,155 @@ final class PocketSkyViewModel: ObservableObject {
         for world in DioramaWorldID.allCases {
             snapshots[world] = WorldCatalog.defaultSnapshot(for: world)
         }
-        // Launch arguments allow deterministic UI screenshot capture in CI
+        selectedWorlds = store.selectedWorlds
+        homeCity = store.homeCity
+        weatherMode = store.weatherFeedMode
+
         let args = ProcessInfo.processInfo.arguments
         if let idx = args.firstIndex(of: "-PocketSkyWorld"), idx + 1 < args.count,
            let parsed = DioramaWorldID(rawValue: args[idx + 1]) {
             activeWorldID = parsed
+            weatherMode = .cityLive
         } else {
-            activeWorldID = store.selectedWorldID
+            activeWorldID = selectedWorlds.contains(store.selectedWorldID) ? store.selectedWorldID : (selectedWorlds.first ?? .tokyo)
         }
-        applySnapshotDefaults(for: activeWorldID)
+        applyCurrentModeToDisplay()
     }
 
-    var currentSnapshot: WorldWeatherSnapshot {
-        snapshots[activeWorldID] ?? WorldCatalog.defaultSnapshot(for: activeWorldID)
+    /// The active weather snapshot driving the currently displayed 3D diorama world.
+    var activeWeatherSnapshot: WorldWeatherSnapshot {
+        if weatherMode == .localWeather, let local = localWeatherSnapshot {
+            return WorldWeatherSnapshot(
+                worldID: activeWorldID,
+                cityName: activeWorldID.displayName,
+                country: activeWorldID.country,
+                temperatureC: local.temperatureC,
+                weather: local.weather,
+                windKmh: local.windKmh,
+                windDirectionDeg: local.windDirectionDeg,
+                snowDepthCm: local.snowDepthCm,
+                localHour: local.localHour,
+                poeticCaption: WorldCatalog.poeticCaption(for: activeWorldID, weather: local.weather),
+                hourly: local.hourly,
+                daily: local.daily,
+                source: local.source,
+                attributionURLString: local.attributionURLString,
+                updatedAt: local.updatedAt,
+                drivenByLocalCity: local.cityName
+            )
+        }
+        return snapshots[activeWorldID] ?? WorldCatalog.defaultSnapshot(for: activeWorldID)
     }
 
     var atmosphere: AtmosphereState {
-        AtmosphereState.compute(hour: displayHour, weather: displayWeather)
+        AtmosphereState.compute(hour: displayHour, weather: displayWeather, world: activeWorldID)
     }
 
     var shownTemperatureC: Int {
-        if activeWorldID == .zermatt, currentSnapshot.daily.indices.contains(zermattSelectedDayIndex), !isGodModeOverride {
-            return currentSnapshot.daily[zermattSelectedDayIndex].highC
+        let snap = activeWeatherSnapshot
+        if activeWorldID == .zermatt, snap.daily.indices.contains(zermattSelectedDayIndex), weatherMode != .sandbox {
+            return snap.daily[zermattSelectedDayIndex].highC
         }
         return WorldCatalog.temperatureForHour(
-            baseTemp: currentSnapshot.temperatureC,
+            baseTemp: snap.temperatureC,
             hour: displayHour,
-            hourly: currentSnapshot.hourly
+            hourly: snap.hourly
         )
     }
 
     var shownWindKmh: Int {
+        let base = activeWeatherSnapshot.windKmh
         switch displayWeather {
-        case .gale: return max(62, currentSnapshot.windKmh)
-        case .rain: return max(24, min(48, currentSnapshot.windKmh))
-        case .snow: return max(14, min(32, currentSnapshot.windKmh))
-        case .clear: return min(18, max(6, currentSnapshot.windKmh))
+        case .gale: return max(62, base)
+        case .rain: return max(24, min(48, base))
+        case .snow: return max(14, min(32, base))
+        case .clear: return min(18, max(6, base))
         }
     }
 
     var poeticCaption: String {
-        if activeWorldID == .zermatt, currentSnapshot.daily.indices.contains(zermattSelectedDayIndex), displayWeather == .clear {
-            let hi = currentSnapshot.daily[zermattSelectedDayIndex].highC
+        let snap = activeWeatherSnapshot
+        if activeWorldID == .zermatt, snap.daily.indices.contains(zermattSelectedDayIndex), displayWeather == .clear {
+            let hi = snap.daily[zermattSelectedDayIndex].highC
             return hi < 0 ? "Clear and cold, minus \(abs(hi))" : "Crisp alpine sun, \(hi)°"
+        }
+        if weatherMode == .localWeather, let homeName = snap.drivenByLocalCity {
+            return "\(homeName) weather · \(WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather))"
         }
         return WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather)
     }
 
-    // MARK: - World Navigation & Controls
+    // MARK: - World Collection & Navigation
 
     func selectWorld(_ id: DioramaWorldID) {
         stopPlayDay()
         activeWorldID = id
         store.selectedWorldID = id
-        isGodModeOverride = false
-        applySnapshotDefaults(for: id)
+        if weatherMode == .sandbox {
+            weatherMode = (localWeatherSnapshot != nil) ? .localWeather : .cityLive
+        }
+        applyCurrentModeToDisplay()
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
         hapticLight()
         scheduleWidgetSnapshotSave()
     }
 
-    private func applySnapshotDefaults(for id: DioramaWorldID) {
-        let snap = snapshots[id] ?? WorldCatalog.defaultSnapshot(for: id)
+    func toggleWorldInCollection(_ id: DioramaWorldID) {
+        if selectedWorlds.contains(id) {
+            guard selectedWorlds.count > 1 else {
+                showToast("Keep at least 1 world in your collection")
+                return
+            }
+            selectedWorlds.removeAll { $0 == id }
+            if activeWorldID == id, let first = selectedWorlds.first {
+                selectWorld(first)
+            }
+        } else {
+            selectedWorlds.append(id)
+        }
+        store.selectedWorlds = selectedWorlds
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func setWeatherMode(_ mode: WeatherFeedMode) {
+        stopPlayDay()
+        weatherMode = mode
+        store.weatherFeedMode = mode
+        if mode == .localWeather && localWeatherSnapshot == nil {
+            Task { await refreshLocalWeather(requestGPSIfUnset: true) }
+        } else {
+            applyCurrentModeToDisplay()
+            audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
+            scheduleWidgetSnapshotSave()
+        }
+        hapticLight()
+    }
+
+    func toggleLocalVsCityMode() {
+        if weatherMode == .localWeather {
+            setWeatherMode(.cityLive)
+            showToast("Showing \(activeWorldID.displayName)'s own live weather")
+        } else {
+            setWeatherMode(.localWeather)
+            if let name = localWeatherSnapshot?.cityName ?? homeCity?.name {
+                showToast("Driving \(activeWorldID.displayName) with \(name)'s weather")
+            }
+        }
+    }
+
+    private func applyCurrentModeToDisplay() {
+        let snap = activeWeatherSnapshot
         displayHour = snap.localHour
         displayWeather = snap.weather
-        if id == .zermatt {
+        if activeWorldID == .zermatt {
             zermattSelectedDayIndex = min(4, max(0, snap.daily.count - 1))
-        } else if id == .peggysCove {
+        } else if activeWorldID == .peggysCove {
             peggySelectedSlotIndex = 2
         }
     }
 
     func setWeatherOverride(_ kind: WeatherKind) {
-        isGodModeOverride = true
+        weatherMode = .sandbox
         displayWeather = kind
         audioEngine.updateWeather(kind, isEnabled: isAudioEnabled)
         hapticLight()
@@ -118,18 +196,18 @@ final class PocketSkyViewModel: ObservableObject {
     func scrubHour(_ newHour: Double) {
         stopPlayDay()
         displayHour = ((newHour.truncatingRemainder(dividingBy: 24.0)) + 24.0).truncatingRemainder(dividingBy: 24.0)
-        isGodModeOverride = true
+        weatherMode = .sandbox
         scheduleWidgetSnapshotSave(delayMs: 300)
     }
 
     func selectZermattDay(_ idx: Int) {
-        guard currentSnapshot.daily.indices.contains(idx) else { return }
+        let snap = activeWeatherSnapshot
+        guard snap.daily.indices.contains(idx) else { return }
         stopPlayDay()
         zermattSelectedDayIndex = idx
-        let day = currentSnapshot.daily[idx]
+        let day = snap.daily[idx]
         displayWeather = day.weather
         displayHour = day.sampleHour
-        isGodModeOverride = false
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
         hapticLight()
         scheduleWidgetSnapshotSave()
@@ -147,7 +225,7 @@ final class PocketSkyViewModel: ObservableObject {
         let p = presets[slotIndex]
         displayHour = p.0
         displayWeather = p.1
-        var snap = currentSnapshot
+        var snap = snapshots[activeWorldID] ?? WorldCatalog.defaultSnapshot(for: activeWorldID)
         snap.windKmh = p.2
         snap.windDirectionDeg = p.3
         snapshots[activeWorldID] = snap
@@ -194,14 +272,20 @@ final class PocketSkyViewModel: ObservableObject {
         scheduleWidgetSnapshotSave(delayMs: 260)
     }
 
-    // MARK: - Live WeatherKit & Local City Sync
+    // MARK: - Live Apple WeatherKit & Local City Sync
 
-    func syncAllLiveWeather(force: Bool = false) async {
-        // Avoid network jitter during automated screenshot launches
+    func initialSync() async {
         if ProcessInfo.processInfo.arguments.contains("-PocketSkyShowcaseOnly") {
-            scheduleWidgetSnapshotSave(delayMs: 400)
+            scheduleWidgetSnapshotSave(delayMs: 350)
             return
         }
+        await syncAllWorldsLive(force: false)
+        if weatherMode == .localWeather {
+            await refreshLocalWeather(requestGPSIfUnset: false)
+        }
+    }
+
+    func syncAllWorldsLive(force: Bool = false) async {
         isSyncingLive = true
         defer { isSyncingLive = false }
 
@@ -214,44 +298,105 @@ final class PocketSkyViewModel: ObservableObject {
             }
             for await (world, snap) in group {
                 snapshots[world] = snap
-                store.saveSnapshot(snap)
+                if weatherMode == .cityLive {
+                    store.saveSnapshot(snap)
+                }
             }
         }
 
-        if !isGodModeOverride && !isUsingLocalCity {
-            applySnapshotDefaults(for: activeWorldID)
+        if weatherMode == .cityLive {
+            applyCurrentModeToDisplay()
         }
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
-        scheduleWidgetSnapshotSave(delayMs: 350)
+        scheduleWidgetSnapshotSave(delayMs: 320)
         if force {
-            showToast("Synced live weather (\(currentSnapshot.source.badgeLabel))")
+            showToast("Synced all 7 worlds (\(activeWeatherSnapshot.source.badgeLabel))")
         }
     }
 
-    func bindMyLocalCityToCurrentWorld() async {
+    /// Sets user's local weather driver from real GPS so ANY of the 7 3D worlds reflects their actual weather outside!
+    func refreshLocalWeather(requestGPSIfUnset: Bool) async {
         isSyncingLive = true
         defer { isSyncingLive = false }
-        guard let place = await locationService.requestCurrentPlace() else {
-            showToast("Enable Location permission to use your city")
+
+        var chosenCity = homeCity
+        if chosenCity == nil || requestGPSIfUnset {
+            if let place = await locationService.requestCurrentPlace() {
+                let resolved = CityPreset(
+                    id: "gps-current",
+                    name: place.cityName,
+                    country: place.country,
+                    regionTag: "Current Location",
+                    latitude: place.coordinate.latitude,
+                    longitude: place.coordinate.longitude,
+                    timeZoneIdentifier: place.timeZone.identifier,
+                    recommendedWorld: activeWorldID
+                )
+                chosenCity = resolved
+                homeCity = resolved
+                store.homeCity = resolved
+            }
+        }
+
+        guard let city = chosenCity else {
+            if requestGPSIfUnset {
+                showToast("Pick your home city below or allow Location")
+            }
             return
         }
+
         let snap = await repository.fetchWeather(
             for: activeWorldID,
-            customCoordinate: place.coordinate,
-            customCityName: place.cityName,
-            customCountry: place.country,
-            customTimeZone: place.timeZone,
+            customCoordinate: CLLocationCoordinate2D(latitude: city.latitude, longitude: city.longitude),
+            customCityName: city.name,
+            customCountry: city.country,
+            customTimeZone: TimeZone(identifier: city.timeZoneIdentifier) ?? .current,
             forceRefresh: true
         )
-        snapshots[activeWorldID] = snap
-        store.saveSnapshot(snap)
-        isUsingLocalCity = true
-        localCityLabel = place.cityName
-        isGodModeOverride = false
-        applySnapshotDefaults(for: activeWorldID)
+        localWeatherSnapshot = snap
+        weatherMode = .localWeather
+        store.weatherFeedMode = .localWeather
+        applyCurrentModeToDisplay()
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
-        scheduleWidgetSnapshotSave(delayMs: 300)
-        showToast("Showing \(place.cityName) live weather")
+        scheduleWidgetSnapshotSave(delayMs: 280)
+        showToast("Your weather (\(city.name)) now drives every 3D world")
+    }
+
+    /// Lets the user choose ANY major city (Riyadh, Dubai, London, New York, etc.) as their Home Local Weather OR jump straight into its matching 3D world.
+    func setHomeCityPreset(_ preset: CityPreset, switchToRecommendedWorld: Bool = false) async {
+        homeCity = preset
+        store.homeCity = preset
+        if switchToRecommendedWorld {
+            activeWorldID = preset.recommendedWorld
+            store.selectedWorldID = preset.recommendedWorld
+            if !selectedWorlds.contains(preset.recommendedWorld) {
+                selectedWorlds.append(preset.recommendedWorld)
+                store.selectedWorlds = selectedWorlds
+            }
+        }
+        await refreshLocalWeather(requestGPSIfUnset: false)
+    }
+
+    func searchAndSetHomeCity(query: String) async -> Bool {
+        isSyncingLive = true
+        let place = await locationService.searchCity(query: query)
+        isSyncingLive = false
+        guard let place else {
+            showToast("Could not find \"\(query)\" — try another city name")
+            return false
+        }
+        let preset = CityPreset(
+            id: "custom-\(place.cityName.lowercased())",
+            name: place.cityName,
+            country: place.country,
+            regionTag: "Custom",
+            latitude: place.coordinate.latitude,
+            longitude: place.coordinate.longitude,
+            timeZoneIdentifier: place.timeZone.identifier,
+            recommendedWorld: activeWorldID
+        )
+        await setHomeCityPreset(preset, switchToRecommendedWorld: false)
+        return true
     }
 
     // MARK: - WidgetKit Snapshot Bridge
@@ -266,7 +411,7 @@ final class PocketSkyViewModel: ObservableObject {
     }
 
     func saveCurrentStateToWidgetStore() {
-        var snap = currentSnapshot
+        var snap = activeWeatherSnapshot
         snap.localHour = displayHour
         snap.weather = displayWeather
         snap.temperatureC = shownTemperatureC
@@ -287,7 +432,7 @@ final class PocketSkyViewModel: ObservableObject {
             toastMessage = text
         }
         toastTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            try? await Task.sleep(nanoseconds: 2_300_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.25)) {
                 self?.toastMessage = nil

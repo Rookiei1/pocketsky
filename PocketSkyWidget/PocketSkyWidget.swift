@@ -42,7 +42,7 @@ struct PocketSkyWidgetEntryView: View {
     let entry: PocketSkyWidgetEntry
 
     private var env: AtmosphereState {
-        AtmosphereState.compute(hour: entry.snapshot.localHour, weather: entry.snapshot.weather)
+        AtmosphereState.compute(hour: entry.snapshot.localHour, weather: entry.snapshot.weather, world: entry.snapshot.worldID)
     }
 
     var body: some View {

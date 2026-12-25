@@ -34,6 +34,21 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    func searchCity(query: String) async -> ResolvedPlace? {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        do {
+            let placemarks = try await geocoder.geocodeAddressString(trimmed)
+            guard let pm = placemarks.first, let loc = pm.location else { return nil }
+            let city = pm.locality ?? pm.administrativeArea ?? pm.name ?? trimmed
+            let country = pm.country ?? "Global"
+            let tz = pm.timeZone ?? .current
+            return ResolvedPlace(coordinate: loc.coordinate, cityName: city, country: country, timeZone: tz)
+        } catch {
+            return nil
+        }
+    }
+
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         if status == .authorizedWhenInUse || status == .authorizedAlways {

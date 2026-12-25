@@ -102,6 +102,9 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
     private func setupWorlds() {
         let all: [DioramaWorld] = [
             TokyoDioramaWorld(),
+            LondonDioramaWorld(),
+            ArabiaDioramaWorld(),
+            NewYorkDioramaWorld(),
             ZermattDioramaWorld(),
             PeggysCoveDioramaWorld(),
             KyotoDioramaWorld()

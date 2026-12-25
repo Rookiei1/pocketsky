@@ -52,6 +52,18 @@ final class AmbientAudioEngine {
             toneFreq = 659.25
             toneGain = 0.14
             toneDecay = 0.99982
+        case .london:
+            toneFreq = 329.63 // Warm Big Ben Westminster chime
+            toneGain = 0.16
+            toneDecay = 0.99988
+        case .arabia:
+            toneFreq = 440.00 // Warm Arabian resonant chime
+            toneGain = 0.15
+            toneDecay = 0.99986
+        case .newYork:
+            toneFreq = 587.33
+            toneGain = 0.14
+            toneDecay = 0.99982
         case .zermatt:
             toneFreq = 523.25
             toneGain = 0.14

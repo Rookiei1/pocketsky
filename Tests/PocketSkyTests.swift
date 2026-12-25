@@ -2,25 +2,42 @@ import XCTest
 @testable import PocketSky
 
 final class PocketSkyTests: XCTestCase {
-    func testAllFourWorldsHaveDistinctMetadata() {
+    func testAllSevenWorldsHaveDistinctMetadata() {
         let all = DioramaWorldID.allCases
-        XCTAssertEqual(all.count, 4)
-        XCTAssertEqual(Set(all.map(\.displayName)).count, 4)
-        XCTAssertEqual(DioramaWorldID.tokyo.next, .zermatt)
+        XCTAssertEqual(all.count, 7)
+        XCTAssertEqual(Set(all.map(\.displayName)).count, 7)
+        XCTAssertEqual(DioramaWorldID.tokyo.next, .london)
+        XCTAssertEqual(DioramaWorldID.london.next, .arabia)
+        XCTAssertEqual(DioramaWorldID.arabia.displayName, "Riyadh")
         XCTAssertEqual(DioramaWorldID.kyoto.next, .tokyo)
         XCTAssertEqual(DioramaWorldID.tokyo.previous, .kyoto)
     }
 
-    func testAtmosphereDayNightInterpolation() {
+    func testGlobalCityDirectoryIncludesMiddleEastAndMajorHubs() {
+        let ids = Set(GlobalCityDirectory.majorCities.map(\.id))
+        XCTAssertTrue(ids.contains("riyadh"))
+        XCTAssertTrue(ids.contains("jeddah"))
+        XCTAssertTrue(ids.contains("dubai"))
+        XCTAssertTrue(ids.contains("doha"))
+        XCTAssertTrue(ids.contains("london"))
+        XCTAssertTrue(ids.contains("new-york"))
+        XCTAssertTrue(ids.contains("tokyo"))
+        XCTAssertEqual(GlobalCityDirectory.preset(id: "riyadh")?.recommendedWorld, .arabia)
+        XCTAssertEqual(GlobalCityDirectory.preset(id: "london")?.recommendedWorld, .london)
+    }
+
+    func testAtmosphereDayNightAndDesertTint() {
         let midnight = AtmosphereState.compute(hour: 0.0, weather: .clear)
         let noon = AtmosphereState.compute(hour: 13.0, weather: .clear)
         let dusk = AtmosphereState.compute(hour: 18.5, weather: .rain)
+        let arabiaNoon = AtmosphereState.compute(hour: 13.0, weather: .clear, world: .arabia)
 
         XCTAssertEqual(midnight.nightFactor, 1.0, accuracy: 0.01)
         XCTAssertEqual(noon.nightFactor, 0.0, accuracy: 0.01)
         XCTAssertGreaterThan(dusk.nightFactor, 0.4)
         XCTAssertLessThan(dusk.nightFactor, 0.8)
         XCTAssertGreaterThan(AtmosphereState.compute(hour: 21.0, weather: .gale).windStrength, 0.8)
+        XCTAssertGreaterThan(arabiaNoon.bottomRGB.r, noon.bottomRGB.r)
     }
 
     func testHourFormattingAndWrapping() {
@@ -31,7 +48,7 @@ final class PocketSkyTests: XCTestCase {
         XCTAssertEqual(WorldCatalog.formatHour12(26.5), "2:30 AM")
     }
 
-    func testSharedSnapshotStoreRoundTrip() throws {
+    func testSharedSnapshotStoreRoundTripAndCollection() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "com.rookiei1.pocketsky.tests.\(UUID().uuidString)"
         let store = SharedSnapshotStore(suiteName: suite, customContainerURL: tempDir)
@@ -40,17 +57,27 @@ final class PocketSkyTests: XCTestCase {
             try? FileManager.default.removeItem(at: tempDir)
         }
 
-        store.selectedWorldID = .peggysCove
-        XCTAssertEqual(store.selectedWorldID, .peggysCove)
+        store.selectedWorlds = [.london, .arabia, .tokyo]
+        XCTAssertEqual(store.nextSelectedWorld(after: .london), .arabia)
+        XCTAssertEqual(store.nextSelectedWorld(after: .tokyo), .london)
 
-        var snap = WorldCatalog.defaultSnapshot(for: .tokyo)
+        store.weatherFeedMode = .localWeather
+        XCTAssertEqual(store.weatherFeedMode, .localWeather)
+
+        if let riyadh = GlobalCityDirectory.preset(id: "riyadh") {
+            store.homeCity = riyadh
+            XCTAssertEqual(store.homeCity?.name, "Riyadh")
+        }
+
+        var snap = WorldCatalog.defaultSnapshot(for: .london)
         snap.temperatureC = 14
         snap.weather = .clear
+        snap.drivenByLocalCity = "Riyadh"
         store.saveSnapshot(snap)
 
-        let loaded = store.loadSnapshot(for: .tokyo)
+        let loaded = store.loadSnapshot(for: .london)
         XCTAssertEqual(loaded.temperatureC, 14)
-        XCTAssertEqual(loaded.weather, .clear)
+        XCTAssertEqual(loaded.drivenByLocalCity, "Riyadh")
     }
 
     func testOpenMeteoWmoCodeMapping() {

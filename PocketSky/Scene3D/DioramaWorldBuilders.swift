@@ -1344,3 +1344,766 @@ final class KyotoDioramaWorld: DioramaWorld {
         return "Sakura breeze! Cherry blossoms swirling"
     }
 }
+
+// MARK: - World 5: London (Big Ben, Red Bus & Thames)
+
+final class LondonDioramaWorld: DioramaWorld {
+    let worldID: DioramaWorldID = .london
+    let root = SCNNode()
+
+    private let roadMat = SCNMaterial()
+    private var emissives: [EmissiveBinding] = []
+    private var glowNodes: [SCNNode] = []
+    private var pointLights: [LightBinding] = []
+    private let busNode = SCNNode()
+    private let umbrellaNode = SCNNode()
+    private var chimePulse: Double = 0.0
+
+    init() {
+        roadMat.lightingModel = .physicallyBased
+        roadMat.diffuse.contents = ProceduralTextures.londonCobbleRoadTexture()
+        roadMat.roughness.contents = CGFloat(0.50)
+        roadMat.metalness.contents = CGFloat(0.14)
+
+        let slab = makeDioramaSlab(
+            topMat: roadMat,
+            sideColor: UIColor(red: 0.16, green: 0.18, blue: 0.24, alpha: 1.0),
+            bottomColor: UIColor(red: 0.09, green: 0.10, blue: 0.15, alpha: 1.0)
+        )
+        root.addChildNode(slab)
+
+        buildBigBen()
+        buildTownhouse()
+        buildDoubleDeckerBus()
+        buildPhoneBoxAndLamps()
+    }
+
+    private func buildBigBen() {
+        let tower = SCNNode()
+        tower.position = v3(-1.45, 0, -1.25)
+
+        let stoneMat = pbrMaterial(color: UIColor(red: 0.72, green: 0.63, blue: 0.48, alpha: 1.0), roughness: 0.82)
+        let trimMat = pbrMaterial(color: UIColor(red: 0.54, green: 0.46, blue: 0.35, alpha: 1.0), roughness: 0.85)
+        let roofMat = pbrMaterial(color: UIColor(red: 0.17, green: 0.22, blue: 0.27, alpha: 1.0), roughness: 0.65)
+
+        // Base Gothic shaft
+        let shaft = SCNNode(geometry: SCNBox(width: 0.92, height: 2.10, length: 0.92, chamferRadius: 0.02))
+        shaft.geometry?.materials = [stoneMat]
+        shaft.position = v3(0, 1.05, 0)
+        shaft.castsShadow = true
+        tower.addChildNode(shaft)
+
+        // Clock belfry chamber with 4 glowing golden clock dials!
+        let clockImg = ProceduralTextures.londonClockFaceTexture()
+        let clockMat = SCNMaterial()
+        clockMat.lightingModel = .physicallyBased
+        clockMat.diffuse.contents = clockImg
+        clockMat.emission.contents = clockImg
+        clockMat.emission.intensity = 1.45
+        emissives.append(EmissiveBinding(material: clockMat, minIntensity: 0.45, maxIntensity: 1.85))
+
+        let belfryGeo = SCNBox(width: 1.04, height: 0.72, length: 1.04, chamferRadius: 0.02)
+        belfryGeo.materials = [clockMat, clockMat, clockMat, clockMat, trimMat, trimMat]
+        let belfry = SCNNode(geometry: belfryGeo)
+        belfry.position = v3(0, 2.46, 0)
+        belfry.castsShadow = true
+        tower.addChildNode(belfry)
+
+        // Steep Victorian spire roof
+        let spire1 = SCNNode(geometry: SCNPyramid(width: 1.08, height: 0.68, length: 1.08))
+        spire1.geometry?.materials = [roofMat]
+        spire1.position = v3(0, 2.82, 0)
+        tower.addChildNode(spire1)
+
+        let pinnacle = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.18, height: 0.52))
+        pinnacle.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.82, green: 0.67, blue: 0.30, alpha: 1.0), roughness: 0.4, metalness: 0.5)]
+        pinnacle.position = v3(0, 3.60, 0)
+        tower.addChildNode(pinnacle)
+
+        let clockGlow = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.86, blue: 0.48, alpha: 1.0), size: 1.55)
+        clockGlow.position = v3(0.42, 2.46, 0.42)
+        tower.addChildNode(clockGlow)
+        glowNodes.append(clockGlow)
+
+        let clockLight = SCNLight()
+        clockLight.type = .omni
+        clockLight.color = UIColor(red: 1.0, green: 0.84, blue: 0.44, alpha: 1.0)
+        clockLight.intensity = 620
+        clockLight.attenuationEndDistance = 6.0
+        let lNode = SCNNode()
+        lNode.light = clockLight
+        lNode.position = v3(0.6, 2.5, 0.6)
+        tower.addChildNode(lNode)
+        pointLights.append(LightBinding(light: clockLight, maxIntensity: 680))
+
+        root.addChildNode(tower)
+    }
+
+    private func buildTownhouse() {
+        let th = SCNNode()
+        th.position = v3(0.95, 0, -1.35)
+
+        let brickMat = pbrMaterial(color: UIColor(red: 0.54, green: 0.25, blue: 0.22, alpha: 1.0), roughness: 0.84)
+        let winImg = ProceduralTextures.windowGridTexture(
+            cols: 4, rows: 3,
+            baseColor: UIColor(red: 0.50, green: 0.24, blue: 0.21, alpha: 1.0),
+            litColors: [UIColor(red: 1.0, green: 0.85, blue: 0.54, alpha: 1.0), UIColor(red: 1.0, green: 0.78, blue: 0.42, alpha: 1.0)],
+            litChance: 0.72, seed: 42
+        )
+        let frontMat = SCNMaterial()
+        frontMat.lightingModel = .physicallyBased
+        frontMat.diffuse.contents = winImg
+        frontMat.emission.contents = winImg
+        frontMat.emission.intensity = 0.9
+        emissives.append(EmissiveBinding(material: frontMat, minIntensity: 0.12, maxIntensity: 1.15))
+
+        let bodyGeo = SCNBox(width: 2.15, height: 1.38, length: 1.25, chamferRadius: 0.02)
+        bodyGeo.materials = [frontMat, brickMat, brickMat, brickMat, brickMat, brickMat]
+        let body = SCNNode(geometry: bodyGeo)
+        body.position = v3(0, 0.69, 0)
+        body.castsShadow = true
+        th.addChildNode(body)
+
+        let roof = SCNNode(geometry: SCNBox(width: 2.22, height: 0.14, length: 1.32, chamferRadius: 0.02))
+        roof.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.19, green: 0.21, blue: 0.26, alpha: 1.0), roughness: 0.7)]
+        roof.position = v3(0, 1.44, 0)
+        th.addChildNode(roof)
+        root.addChildNode(th)
+    }
+
+    private func buildDoubleDeckerBus() {
+        busNode.position = v3(0.25, 0.0, 0.55)
+        let redMat = pbrMaterial(color: UIColor(red: 0.85, green: 0.14, blue: 0.16, alpha: 1.0), roughness: 0.35, metalness: 0.15)
+        let winMat = pbrMaterial(
+            color: UIColor(red: 1.0, green: 0.92, blue: 0.70, alpha: 1.0),
+            roughness: 0.2,
+            emission: UIColor(red: 1.0, green: 0.78, blue: 0.36, alpha: 1.0),
+            emissionIntensity: 1.2
+        )
+        emissives.append(EmissiveBinding(material: winMat, minIntensity: 0.2, maxIntensity: 1.5))
+
+        let body = SCNNode(geometry: SCNBox(width: 1.18, height: 0.62, length: 0.44, chamferRadius: 0.05))
+        body.geometry?.materials = [redMat]
+        body.position = v3(0, 0.39, 0)
+        body.castsShadow = true
+        busNode.addChildNode(body)
+
+        for yRow in [0.28, 0.52] {
+            let strip = SCNNode(geometry: SCNBox(width: 1.02, height: 0.14, length: 0.46, chamferRadius: 0.01))
+            strip.geometry?.materials = [winMat]
+            strip.position = v3(0, yRow, 0)
+            busNode.addChildNode(strip)
+        }
+
+        let wheelMat = pbrMaterial(color: UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1.0), roughness: 0.9)
+        for wx in [-0.36, 0.36] {
+            for wz in [-0.21, 0.21] {
+                let w = SCNNode(geometry: SCNCylinder(radius: 0.10, height: 0.06))
+                w.geometry?.materials = [wheelMat]
+                w.eulerAngles.x = Float.pi / 2
+                w.position = v3(wx, 0.10, wz)
+                busNode.addChildNode(w)
+            }
+        }
+
+        let headlight = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.94, blue: 0.72, alpha: 1.0), size: 0.55)
+        headlight.position = v3(0.64, 0.20, 0)
+        busNode.addChildNode(headlight)
+        glowNodes.append(headlight)
+
+        root.addChildNode(busNode)
+    }
+
+    private func buildPhoneBoxAndLamps() {
+        // Iconic Red K6 Telephone Box
+        let phone = SCNNode()
+        phone.position = v3(-1.45, 0, 0.05)
+        let redMat = pbrMaterial(color: UIColor(red: 0.84, green: 0.14, blue: 0.16, alpha: 1.0), roughness: 0.42)
+        let box = SCNNode(geometry: SCNBox(width: 0.24, height: 0.52, length: 0.24, chamferRadius: 0.02))
+        box.geometry?.materials = [redMat]
+        box.position = v3(0, 0.26, 0)
+        phone.addChildNode(box)
+        let glowPane = SCNNode(geometry: SCNBox(width: 0.16, height: 0.32, length: 0.25, chamferRadius: 0.01))
+        let gMat = pbrMaterial(color: UIColor(red: 1.0, green: 0.92, blue: 0.72, alpha: 1.0), emission: UIColor(red: 1.0, green: 0.78, blue: 0.36, alpha: 1.0), emissionIntensity: 1.2)
+        emissives.append(EmissiveBinding(material: gMat, minIntensity: 0.2, maxIntensity: 1.5))
+        glowPane.geometry?.materials = [gMat]
+        glowPane.position = v3(0, 0.28, 0)
+        phone.addChildNode(glowPane)
+        root.addChildNode(phone)
+
+        // Victorian Thames Embankment Lamps
+        let ironMat = pbrMaterial(color: UIColor(red: 0.11, green: 0.13, blue: 0.16, alpha: 1.0), roughness: 0.45, metalness: 0.6)
+        for lx in [-1.85, 0.0, 1.85] {
+            let pole = SCNNode(geometry: SCNCylinder(radius: 0.028, height: 0.92))
+            pole.geometry?.materials = [ironMat]
+            pole.position = v3(lx, 0.46, 1.48)
+            root.addChildNode(pole)
+
+            let globe = SCNNode(geometry: SCNSphere(radius: 0.075))
+            let bMat = pbrMaterial(color: UIColor(red: 1.0, green: 0.95, blue: 0.78, alpha: 1.0), emission: UIColor(red: 1.0, green: 0.80, blue: 0.42, alpha: 1.0), emissionIntensity: 1.7)
+            emissives.append(EmissiveBinding(material: bMat, minIntensity: 0.12, maxIntensity: 2.0))
+            globe.geometry?.materials = [bMat]
+            globe.position = v3(lx, 0.94, 1.48)
+            root.addChildNode(globe)
+
+            let halo = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.82, blue: 0.45, alpha: 1.0), size: 0.92)
+            halo.position = v3(lx, 0.94, 1.48)
+            root.addChildNode(halo)
+            glowNodes.append(halo)
+        }
+
+        // Pedestrian with classic black London umbrella
+        let ped = SCNNode()
+        ped.position = v3(-0.75, 0, 1.32)
+        let coat = SCNNode(geometry: SCNCapsule(capRadius: 0.06, height: 0.26))
+        coat.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.65, green: 0.56, blue: 0.44, alpha: 1.0), roughness: 0.8)]
+        coat.position = v3(0, 0.14, 0)
+        ped.addChildNode(coat)
+        let umb = SCNNode(geometry: SCNCone(topRadius: 0.0, bottomRadius: 0.20, height: 0.10))
+        umb.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 1.0), roughness: 0.4)]
+        umb.position = v3(0, 0.42, 0)
+        ped.addChildNode(umb)
+        umbrellaNode.addChildNode(umb)
+        ped.addChildNode(umbrellaNode)
+        root.addChildNode(ped)
+    }
+
+    func update(dt: Double, elapsed: Double, env: AtmosphereState) {
+        let isWet = env.weather == .rain || env.weather == .gale
+        roadMat.roughness.contents = CGFloat(isWet ? 0.14 : 0.56)
+        roadMat.metalness.contents = CGFloat(isWet ? 0.40 : 0.10)
+
+        if chimePulse > 0 { chimePulse = max(0, chimePulse - dt * 1.4) }
+        let boost = 1.0 + chimePulse * 1.0
+
+        for item in emissives {
+            let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
+            item.material.emission.intensity = CGFloat(v * boost)
+        }
+        for halo in glowNodes {
+            halo.opacity = CGFloat(min(1.0, (0.14 + env.nightFactor * 0.80) * boost))
+        }
+        for pl in pointLights {
+            pl.light.intensity = CGFloat(pl.maxIntensity * max(0.35, env.nightFactor) * boost)
+        }
+
+        // Bus gently glides along Westminster avenue
+        busNode.position.x = Float(sin(elapsed * 0.35) * 1.35)
+        busNode.position.y = Float(abs(sin(elapsed * 6.0)) * 0.008)
+
+        let showUmb: Float = env.weather != .clear ? 1.0 : 0.01
+        let cur = umbrellaNode.scale.x
+        let next = cur + (showUmb - cur) * Float(min(1.0, dt * 6.0))
+        umbrellaNode.scale = SCNVector3(next, next, next)
+    }
+
+    func triggerEasterEgg() -> String {
+        chimePulse = 1.0
+        return "Big Ben chimes! Westminster glowing"
+    }
+}
+
+// MARK: - World 6: Arabia (Riyadh / Dubai Golden Desert & Skybridge Oasis)
+
+final class ArabiaDioramaWorld: DioramaWorld {
+    let worldID: DioramaWorldID = .arabia
+    let root = SCNNode()
+
+    private var emissives: [EmissiveBinding] = []
+    private var glowNodes: [SCNNode] = []
+    private var pointLights: [LightBinding] = []
+    private var palms: [SCNNode] = []
+    private var oasisPool = SCNNode()
+    private var shimmerPulse: Double = 0.0
+
+    init() {
+        let sandMat = SCNMaterial()
+        sandMat.lightingModel = .physicallyBased
+        sandMat.diffuse.contents = ProceduralTextures.arabiaSandTexture()
+        sandMat.roughness.contents = CGFloat(0.84)
+        sandMat.metalness.contents = CGFloat(0.03)
+
+        let slab = makeDioramaSlab(
+            topMat: sandMat,
+            sideColor: UIColor(red: 0.56, green: 0.39, blue: 0.24, alpha: 1.0),
+            bottomColor: UIColor(red: 0.33, green: 0.22, blue: 0.14, alpha: 1.0)
+        )
+        root.addChildNode(slab)
+
+        buildDunes()
+        buildKingdomSkybridgeTower()
+        buildArabianPavilion()
+        buildOasisAndPalms()
+    }
+
+    private func buildDunes() {
+        let duneMat = pbrMaterial(color: UIColor(red: 0.88, green: 0.69, blue: 0.42, alpha: 1.0), roughness: 0.86)
+        let configs: [(Double, Double, Double, Double, Double, Double)] = [
+            (-1.6, 0.14, -1.65, 1.45, 0.42, 1.35),
+            (1.65, 0.10, -1.55, 1.30, 0.34, 1.20),
+            (-1.85, 0.08, 1.75, 1.10, 0.26, 0.95)
+        ]
+        for (x, y, z, sx, sy, sz) in configs {
+            let sp = SCNSphere(radius: 0.85)
+            sp.segmentCount = 12
+            sp.materials = [duneMat]
+            let d = SCNNode(geometry: sp)
+            d.position = v3(x, y, z)
+            d.scale = v3(sx, sy, sz)
+            root.addChildNode(d)
+        }
+    }
+
+    private func buildKingdomSkybridgeTower() {
+        // Futuristic Riyadh Kingdom-Centre-inspired parabolic skybridge spire
+        let tower = SCNNode()
+        tower.position = v3(-0.95, 0, -1.15)
+        tower.eulerAngles.y = 0.35
+
+        let glassImg = ProceduralTextures.windowGridTexture(
+            cols: 4, rows: 7,
+            baseColor: UIColor(red: 0.16, green: 0.25, blue: 0.38, alpha: 1.0),
+            litColors: [
+                UIColor(red: 1.0, green: 0.88, blue: 0.56, alpha: 1.0),
+                UIColor(red: 0.45, green: 0.92, blue: 1.0, alpha: 1.0),
+                UIColor(red: 1.0, green: 0.96, blue: 0.86, alpha: 1.0)
+            ],
+            litChance: 0.65, seed: 77
+        )
+        let glassMat = SCNMaterial()
+        glassMat.lightingModel = .physicallyBased
+        glassMat.diffuse.contents = glassImg
+        glassMat.emission.contents = glassImg
+        glassMat.emission.intensity = 0.8
+        glassMat.roughness.contents = CGFloat(0.22)
+        glassMat.metalness.contents = CGFloat(0.55)
+        emissives.append(EmissiveBinding(material: glassMat, minIntensity: 0.15, maxIntensity: 1.15))
+
+        // Main lower fuselage
+        let lower = SCNNode(geometry: SCNBox(width: 1.05, height: 1.75, length: 0.52, chamferRadius: 0.08))
+        lower.geometry?.materials = [glassMat]
+        lower.position = v3(0, 0.875, 0)
+        lower.castsShadow = true
+        tower.addChildNode(lower)
+
+        // Twin upper horns forming the iconic Riyadh skybridge silhouette
+        for side in [-1.0, 1.0] {
+            let horn = SCNNode(geometry: SCNBox(width: 0.28, height: 1.18, length: 0.44, chamferRadius: 0.05))
+            horn.geometry?.materials = [glassMat]
+            horn.position = v3(side * 0.34, 2.28, 0)
+            horn.eulerAngles.z = Float(-side * 0.08)
+            horn.castsShadow = true
+            tower.addChildNode(horn)
+        }
+
+        // Glowing golden-cyan skybridge arch across the top!
+        let bridgeMat = pbrMaterial(
+            color: UIColor(red: 0.95, green: 0.96, blue: 1.0, alpha: 1.0),
+            roughness: 0.2,
+            metalness: 0.5,
+            emission: UIColor(red: 0.36, green: 0.92, blue: 0.96, alpha: 1.0),
+            emissionIntensity: 1.65
+        )
+        emissives.append(EmissiveBinding(material: bridgeMat, minIntensity: 0.4, maxIntensity: 2.1))
+        let skybridge = SCNNode(geometry: SCNBox(width: 0.72, height: 0.14, length: 0.30, chamferRadius: 0.04))
+        skybridge.geometry?.materials = [bridgeMat]
+        skybridge.position = v3(0, 2.72, 0)
+        tower.addChildNode(skybridge)
+
+        let spireHalo = makeGlowBillboard(color: UIColor(red: 0.38, green: 0.92, blue: 0.98, alpha: 1.0), size: 1.5)
+        spireHalo.position = v3(0, 2.72, 0)
+        tower.addChildNode(spireHalo)
+        glowNodes.append(spireHalo)
+
+        let spireLight = SCNLight()
+        spireLight.type = .omni
+        spireLight.color = UIColor(red: 0.45, green: 0.92, blue: 0.98, alpha: 1.0)
+        spireLight.intensity = 520
+        spireLight.attenuationEndDistance = 6.5
+        let lNode = SCNNode()
+        lNode.light = spireLight
+        lNode.position = v3(0, 2.75, 0.4)
+        tower.addChildNode(lNode)
+        pointLights.append(LightBinding(light: spireLight, maxIntensity: 620))
+
+        root.addChildNode(tower)
+    }
+
+    private func buildArabianPavilion() {
+        let pav = SCNNode()
+        pav.position = v3(-1.15, 0, 0.95)
+
+        let sandstone = pbrMaterial(color: UIColor(red: 0.87, green: 0.76, blue: 0.58, alpha: 1.0), roughness: 0.82)
+        let goldAccent = pbrMaterial(color: UIColor(red: 0.86, green: 0.68, blue: 0.32, alpha: 1.0), roughness: 0.38, metalness: 0.55)
+
+        let base = SCNNode(geometry: SCNBox(width: 1.32, height: 0.78, length: 1.18, chamferRadius: 0.03))
+        base.geometry?.materials = [sandstone]
+        base.position = v3(0, 0.39, 0)
+        base.castsShadow = true
+        pav.addChildNode(base)
+
+        // Traditional central sandstone dome with golden finial
+        let dome = SCNNode(geometry: SCNSphere(radius: 0.46))
+        dome.geometry?.materials = [sandstone]
+        dome.position = v3(0, 0.82, 0)
+        pav.addChildNode(dome)
+
+        let finial = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.07, height: 0.24))
+        finial.geometry?.materials = [goldAccent]
+        finial.position = v3(0, 1.36, 0)
+        pav.addChildNode(finial)
+
+        // Glowing warm Mashrabiya arched windows & brass Fanoos lanterns
+        let lanternGlowMat = pbrMaterial(
+            color: UIColor(red: 1.0, green: 0.90, blue: 0.62, alpha: 1.0),
+            roughness: 0.25,
+            emission: UIColor(red: 1.0, green: 0.68, blue: 0.22, alpha: 1.0),
+            emissionIntensity: 1.65
+        )
+        emissives.append(EmissiveBinding(material: lanternGlowMat, minIntensity: 0.35, maxIntensity: 2.0))
+
+        let arch = SCNNode(geometry: SCNCapsule(capRadius: 0.16, height: 0.52))
+        arch.geometry?.materials = [lanternGlowMat]
+        arch.position = v3(0.65, 0.28, 0)
+        pav.addChildNode(arch)
+
+        let fanoosHalo = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.72, blue: 0.26, alpha: 1.0), size: 1.45)
+        fanoosHalo.position = v3(0.74, 0.36, 0)
+        pav.addChildNode(fanoosHalo)
+        glowNodes.append(fanoosHalo)
+
+        let warmLight = SCNLight()
+        warmLight.type = .omni
+        warmLight.color = UIColor(red: 1.0, green: 0.70, blue: 0.26, alpha: 1.0)
+        warmLight.intensity = 650
+        warmLight.attenuationEndDistance = 5.5
+        let lNode = SCNNode()
+        lNode.light = warmLight
+        lNode.position = v3(0.95, 0.55, 0.2)
+        pav.addChildNode(lNode)
+        pointLights.append(LightBinding(light: warmLight, maxIntensity: 720))
+
+        root.addChildNode(pav)
+    }
+
+    private func buildOasisAndPalms() {
+        // Turquoise Desert Oasis Pool
+        let poolGeo = SCNCylinder(radius: 1.18, height: 0.06)
+        poolGeo.radialSegmentCount = 24
+        poolGeo.materials = [pbrMaterial(color: UIColor(red: 0.14, green: 0.72, blue: 0.76, alpha: 0.92), roughness: 0.12, metalness: 0.25)]
+        oasisPool = SCNNode(geometry: poolGeo)
+        oasisPool.position = v3(1.15, 0.03, 0.95)
+        oasisPool.scale = v3(1.12, 1.0, 0.85)
+        root.addChildNode(oasisPool)
+
+        // Sculpted Date Palm Trees!
+        let trunkMat = pbrMaterial(color: UIColor(red: 0.48, green: 0.33, blue: 0.20, alpha: 1.0), roughness: 0.9)
+        let frondMat = pbrMaterial(color: UIColor(red: 0.22, green: 0.55, blue: 0.30, alpha: 1.0), roughness: 0.78)
+
+        let palmSpecs: [(Double, Double, Double, Float)] = [
+            (1.65, -0.35, 1.08, 0.18),
+            (0.45, 1.85, 0.88, -0.15),
+            (1.95, 1.65, 0.92, 0.12)
+        ]
+        for (px, pz, sc, lean) in palmSpecs {
+            let pg = SCNNode()
+            pg.position = v3(px, 0, pz)
+            let trunk = SCNNode(geometry: SCNCylinder(radius: CGFloat(0.065 * sc), height: CGFloat(1.15 * sc)))
+            trunk.geometry?.materials = [trunkMat]
+            trunk.position = v3(0, 0.56 * sc, 0)
+            trunk.eulerAngles.z = lean
+            trunk.castsShadow = true
+            pg.addChildNode(trunk)
+
+            let crown = SCNNode()
+            crown.position = v3(Double(-sin(lean)) * 0.55 * sc, 1.12 * sc, 0)
+            for i in 0..<6 {
+                let ang = Double(i) * (.pi / 3.0)
+                let frond = SCNNode(geometry: SCNBox(width: CGFloat(0.58 * sc), height: CGFloat(0.045 * sc), length: CGFloat(0.16 * sc), chamferRadius: 0.02))
+                frond.geometry?.materials = [frondMat]
+                frond.position = v3(cos(ang) * 0.28 * sc, -0.04 * sc, sin(ang) * 0.28 * sc)
+                frond.eulerAngles.y = Float(-ang)
+                frond.eulerAngles.z = -0.35
+                crown.addChildNode(frond)
+            }
+            pg.addChildNode(crown)
+            root.addChildNode(pg)
+            palms.append(pg)
+        }
+    }
+
+    func update(dt: Double, elapsed: Double, env: AtmosphereState) {
+        if shimmerPulse > 0 { shimmerPulse = max(0, shimmerPulse - dt * 1.2) }
+        let boost = 1.0 + shimmerPulse * 1.1
+
+        for item in emissives {
+            let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
+            item.material.emission.intensity = CGFloat(v * boost)
+        }
+        for halo in glowNodes {
+            halo.opacity = CGFloat(min(1.0, (0.22 + env.nightFactor * 0.75) * boost))
+        }
+        for pl in pointLights {
+            pl.light.intensity = CGFloat(pl.maxIntensity * max(0.32, env.nightFactor) * boost)
+        }
+        for (idx, palm) in palms.enumerated() {
+            palm.eulerAngles.z = Float(sin(elapsed * 1.6 + Double(idx)) * (0.03 + env.windStrength * 0.11))
+        }
+    }
+
+    func triggerEasterEgg() -> String {
+        shimmerPulse = 1.0
+        return "Arabian light show! Skybridge & lanterns glowing"
+    }
+}
+
+// MARK: - World 7: New York (Art Deco Midtown Spire & Yellow Cab)
+
+final class NewYorkDioramaWorld: DioramaWorld {
+    let worldID: DioramaWorldID = .newYork
+    let root = SCNNode()
+
+    private let roadMat = SCNMaterial()
+    private var emissives: [EmissiveBinding] = []
+    private var glowNodes: [SCNNode] = []
+    private var pointLights: [LightBinding] = []
+    private let taxiNode = SCNNode()
+    private var steamPuffs: [(node: SCNNode, age: Double)] = []
+    private var marqueePulse: Double = 0.0
+
+    init() {
+        roadMat.lightingModel = .physicallyBased
+        roadMat.diffuse.contents = ProceduralTextures.nyAvenueRoadTexture()
+        roadMat.roughness.contents = CGFloat(0.55)
+        roadMat.metalness.contents = CGFloat(0.14)
+
+        let slab = makeDioramaSlab(
+            topMat: roadMat,
+            sideColor: UIColor(red: 0.12, green: 0.13, blue: 0.18, alpha: 1.0),
+            bottomColor: UIColor(red: 0.07, green: 0.08, blue: 0.12, alpha: 1.0)
+        )
+        root.addChildNode(slab)
+
+        buildArtDecoSkyscraper()
+        buildBrickWalkupWithWaterTower()
+        buildYellowCabAndSteam()
+    }
+
+    private func buildArtDecoSkyscraper() {
+        let tower = SCNNode()
+        tower.position = v3(-1.15, 0, -1.15)
+
+        let winImg = ProceduralTextures.windowGridTexture(
+            cols: 5, rows: 7,
+            baseColor: UIColor(red: 0.22, green: 0.24, blue: 0.31, alpha: 1.0),
+            litColors: [
+                UIColor(red: 1.0, green: 0.90, blue: 0.64, alpha: 1.0),
+                UIColor(red: 0.88, green: 0.94, blue: 1.0, alpha: 1.0),
+                UIColor(red: 1.0, green: 0.80, blue: 0.44, alpha: 1.0)
+            ],
+            litChance: 0.74, seed: 88
+        )
+        let mat = SCNMaterial()
+        mat.lightingModel = .physicallyBased
+        mat.diffuse.contents = winImg
+        mat.emission.contents = winImg
+        mat.emission.intensity = 0.85
+        emissives.append(EmissiveBinding(material: mat, minIntensity: 0.12, maxIntensity: 1.1))
+
+        // Stepped Art Deco Empire-style massing
+        let tier1 = SCNNode(geometry: SCNBox(width: 1.48, height: 1.65, length: 1.42, chamferRadius: 0.02))
+        tier1.geometry?.materials = [mat]
+        tier1.position = v3(0, 0.825, 0)
+        tier1.castsShadow = true
+        tower.addChildNode(tier1)
+
+        let tier2 = SCNNode(geometry: SCNBox(width: 1.04, height: 1.05, length: 1.00, chamferRadius: 0.02))
+        tier2.geometry?.materials = [mat]
+        tier2.position = v3(0, 2.15, 0)
+        tier2.castsShadow = true
+        tower.addChildNode(tier2)
+
+        // Illuminated Art Deco Crown & Spire
+        let crownMat = pbrMaterial(
+            color: UIColor(red: 0.96, green: 0.94, blue: 0.88, alpha: 1.0),
+            roughness: 0.3,
+            metalness: 0.5,
+            emission: UIColor(red: 1.0, green: 0.82, blue: 0.42, alpha: 1.0),
+            emissionIntensity: 1.5
+        )
+        emissives.append(EmissiveBinding(material: crownMat, minIntensity: 0.3, maxIntensity: 1.9))
+        let crown = SCNNode(geometry: SCNBox(width: 0.60, height: 0.38, length: 0.60, chamferRadius: 0.02))
+        crown.geometry?.materials = [crownMat]
+        crown.position = v3(0, 2.86, 0)
+        tower.addChildNode(crown)
+
+        let spire = SCNNode(geometry: SCNCylinder(radius: 0.04, height: 0.85))
+        spire.geometry?.materials = [crownMat]
+        spire.position = v3(0, 3.45, 0)
+        tower.addChildNode(spire)
+
+        let beacon = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.84, blue: 0.42, alpha: 1.0), size: 1.35)
+        beacon.position = v3(0, 2.95, 0)
+        tower.addChildNode(beacon)
+        glowNodes.append(beacon)
+
+        let spireLight = SCNLight()
+        spireLight.type = .omni
+        spireLight.color = UIColor(red: 1.0, green: 0.83, blue: 0.46, alpha: 1.0)
+        spireLight.intensity = 620
+        spireLight.attenuationEndDistance = 6.5
+        let lNode = SCNNode()
+        lNode.light = spireLight
+        lNode.position = v3(0.4, 2.8, 0.4)
+        tower.addChildNode(lNode)
+        pointLights.append(LightBinding(light: spireLight, maxIntensity: 680))
+
+        root.addChildNode(tower)
+    }
+
+    private func buildBrickWalkupWithWaterTower() {
+        let b = SCNNode()
+        b.position = v3(1.20, 0, -1.25)
+
+        let brickImg = ProceduralTextures.windowGridTexture(
+            cols: 3, rows: 4,
+            baseColor: UIColor(red: 0.48, green: 0.23, blue: 0.19, alpha: 1.0),
+            litColors: [UIColor(red: 1.0, green: 0.88, blue: 0.56, alpha: 1.0), UIColor(red: 1.0, green: 0.72, blue: 0.36, alpha: 1.0)],
+            litChance: 0.68, seed: 55
+        )
+        let bMat = SCNMaterial()
+        bMat.lightingModel = .physicallyBased
+        bMat.diffuse.contents = brickImg
+        bMat.emission.contents = brickImg
+        bMat.emission.intensity = 0.8
+        emissives.append(EmissiveBinding(material: bMat, minIntensity: 0.12, maxIntensity: 1.05))
+
+        let body = SCNNode(geometry: SCNBox(width: 1.45, height: 1.55, length: 1.25, chamferRadius: 0.02))
+        body.geometry?.materials = [bMat]
+        body.position = v3(0, 0.775, 0)
+        body.castsShadow = true
+        b.addChildNode(body)
+
+        // Iconic NYC Wooden Rooftop Water Tower!
+        let woodMat = pbrMaterial(color: UIColor(red: 0.45, green: 0.31, blue: 0.21, alpha: 1.0), roughness: 0.88)
+        let barrel = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 0.38))
+        barrel.geometry?.materials = [woodMat]
+        barrel.position = v3(0.28, 1.92, -0.15)
+        b.addChildNode(barrel)
+        let coneRoof = SCNNode(geometry: SCNCone(topRadius: 0.0, bottomRadius: 0.25, height: 0.16))
+        coneRoof.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.22, green: 0.24, blue: 0.28, alpha: 1.0), roughness: 0.75)]
+        coneRoof.position = v3(0.28, 2.19, -0.15)
+        b.addChildNode(coneRoof)
+        for lx in [-0.12, 0.12] {
+            let leg = SCNNode(geometry: SCNCylinder(radius: 0.02, height: 0.24))
+            leg.geometry?.materials = [woodMat]
+            leg.position = v3(0.28 + lx, 1.65, -0.15)
+            b.addChildNode(leg)
+        }
+
+        // Broadway glowing marquee sign!
+        let marqImg = ProceduralTextures.neonSignTexture(
+            text: "NYC",
+            background: UIColor(red: 0.18, green: 0.04, blue: 0.06, alpha: 1.0),
+            glowColor: UIColor(red: 1.0, green: 0.76, blue: 0.22, alpha: 1.0),
+            vertical: false
+        )
+        let marqMat = SCNMaterial()
+        marqMat.lightingModel = .physicallyBased
+        marqMat.diffuse.contents = marqImg
+        marqMat.emission.contents = marqImg
+        marqMat.emission.intensity = 1.6
+        emissives.append(EmissiveBinding(material: marqMat, minIntensity: 0.35, maxIntensity: 1.9))
+        let marq = SCNNode(geometry: SCNBox(width: 0.92, height: 0.34, length: 0.10, chamferRadius: 0.02))
+        marq.geometry?.materials = [marqMat]
+        marq.position = v3(-0.15, 0.75, 0.68)
+        b.addChildNode(marq)
+
+        let halo = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.78, blue: 0.28, alpha: 1.0), size: 1.15)
+        halo.position = v3(-0.15, 0.75, 0.78)
+        b.addChildNode(halo)
+        glowNodes.append(halo)
+
+        root.addChildNode(b)
+    }
+
+    private func buildYellowCabAndSteam() {
+        // Iconic NYC Yellow Cab
+        taxiNode.position = v3(-0.4, 0, 0.75)
+        let yellowMat = pbrMaterial(color: UIColor(red: 0.98, green: 0.76, blue: 0.10, alpha: 1.0), roughness: 0.32, metalness: 0.18)
+        let darkGlass = pbrMaterial(color: UIColor(red: 0.14, green: 0.18, blue: 0.24, alpha: 1.0), roughness: 0.2)
+        let chassis = SCNNode(geometry: SCNBox(width: 0.72, height: 0.20, length: 0.36, chamferRadius: 0.04))
+        chassis.geometry?.materials = [yellowMat]
+        chassis.position = v3(0, 0.16, 0)
+        chassis.castsShadow = true
+        taxiNode.addChildNode(chassis)
+
+        let top = SCNNode(geometry: SCNBox(width: 0.40, height: 0.16, length: 0.32, chamferRadius: 0.04))
+        top.geometry?.materials = [darkGlass]
+        top.position = v3(-0.04, 0.32, 0)
+        taxiNode.addChildNode(top)
+
+        let signMat = pbrMaterial(color: .white, emission: UIColor(red: 1.0, green: 0.92, blue: 0.52, alpha: 1.0), emissionIntensity: 1.8)
+        emissives.append(EmissiveBinding(material: signMat, minIntensity: 0.3, maxIntensity: 2.0))
+        let sign = SCNNode(geometry: SCNBox(width: 0.12, height: 0.07, length: 0.18, chamferRadius: 0.01))
+        sign.geometry?.materials = [signMat]
+        sign.position = v3(-0.04, 0.43, 0)
+        taxiNode.addChildNode(sign)
+
+        let hLight = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.95, blue: 0.76, alpha: 1.0), size: 0.48)
+        hLight.position = v3(0.42, 0.16, 0)
+        taxiNode.addChildNode(hLight)
+        glowNodes.append(hLight)
+        root.addChildNode(taxiNode)
+
+        // Iconic rising NYC street steam puffs!
+        for i in 0..<6 {
+            let sp = SCNSphere(radius: 0.09)
+            sp.segmentCount = 10
+            sp.materials = [pbrMaterial(color: UIColor(white: 0.94, alpha: 1.0), roughness: 1.0)]
+            let node = SCNNode(geometry: sp)
+            root.addChildNode(node)
+            steamPuffs.append((node, Double(i) / 6.0))
+        }
+    }
+
+    func update(dt: Double, elapsed: Double, env: AtmosphereState) {
+        let isWet = env.weather == .rain || env.weather == .gale
+        roadMat.roughness.contents = CGFloat(isWet ? 0.14 : 0.56)
+        roadMat.metalness.contents = CGFloat(isWet ? 0.42 : 0.12)
+
+        if marqueePulse > 0 { marqueePulse = max(0, marqueePulse - dt * 1.4) }
+        let boost = 1.0 + marqueePulse * 1.0
+
+        for item in emissives {
+            let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
+            item.material.emission.intensity = CGFloat(v * boost)
+        }
+        for halo in glowNodes {
+            halo.opacity = CGFloat(min(1.0, (0.14 + env.nightFactor * 0.82) * boost))
+        }
+        for pl in pointLights {
+            pl.light.intensity = CGFloat(pl.maxIntensity * max(0.32, env.nightFactor) * boost)
+        }
+
+        // Yellow cab cruising down Manhattan avenue
+        taxiNode.position.x = Float(sin(elapsed * 0.48 + 0.6) * 1.55)
+
+        // Rising street steam puffs
+        for idx in steamPuffs.indices {
+            steamPuffs[idx].age += dt * (0.35 + marqueePulse * 0.45)
+            if steamPuffs[idx].age > 1.0 { steamPuffs[idx].age -= 1.0 }
+            let a = steamPuffs[idx].age
+            let n = steamPuffs[idx].node
+            n.position = v3(-1.35 + a * (0.28 + env.windStrength * 0.6), 0.08 + a * 0.95, 1.45)
+            let sc = Float(0.6 + a * 1.6)
+            n.scale = SCNVector3(sc, sc, sc)
+            n.opacity = CGFloat(sin(a * .pi) * 0.42)
+        }
+    }
+
+    func triggerEasterEgg() -> String {
+        marqueePulse = 1.0
+        return "Midtown sparkle! Broadway & spire lit up"
+    }
+}

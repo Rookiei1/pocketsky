@@ -10,6 +10,9 @@ public final class SharedSnapshotStore {
     private let defaults: UserDefaults
     private let containerURL: URL?
     private let selectedWorldKey = "pocketsky.selectedWorldID"
+    private let weatherModeKey = "pocketsky.weatherFeedMode"
+    private let homeCityKey = "pocketsky.homeCityPreset.v1"
+    private let favoriteWorldsKey = "pocketsky.favoriteWorlds.v1"
     private let snapshotsKey = "pocketsky.weatherSnapshots.v1"
 
     public init(suiteName: String? = SharedSnapshotStore.appGroupID, customContainerURL: URL? = nil) {
@@ -39,6 +42,60 @@ public final class SharedSnapshotStore {
         set {
             defaults.set(newValue.rawValue, forKey: selectedWorldKey)
         }
+    }
+
+    public var weatherFeedMode: WeatherFeedMode {
+        get {
+            guard let raw = defaults.string(forKey: weatherModeKey),
+                  let mode = WeatherFeedMode(rawValue: raw) else {
+                return .localWeather
+            }
+            return mode
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: weatherModeKey)
+        }
+    }
+
+    /// The user's chosen or GPS-detected local city whose live weather drives ANY selected 3D diorama world in `.localWeather` mode.
+    public var homeCity: CityPreset? {
+        get {
+            guard let data = defaults.data(forKey: homeCityKey),
+                  let decoded = try? JSONDecoder().decode(CityPreset.self, from: data) else {
+                return nil
+            }
+            return decoded
+        }
+        set {
+            if let newValue, let data = try? JSONEncoder().encode(newValue) {
+                defaults.set(data, forKey: homeCityKey)
+            } else {
+                defaults.removeObject(forKey: homeCityKey)
+            }
+        }
+    }
+
+    /// User's chosen list of worlds to swipe through & cycle on the Home Screen widget (defaults to 5 signature worlds).
+    public var selectedWorlds: [DioramaWorldID] {
+        get {
+            guard let rawList = defaults.stringArray(forKey: favoriteWorldsKey) else {
+                return DioramaWorldID.allCases
+            }
+            let parsed = rawList.compactMap(DioramaWorldID.init(rawValue:))
+            return parsed.isEmpty ? DioramaWorldID.allCases : parsed
+        }
+        set {
+            let unique = Array(NSOrderedSet(array: newValue.map(\.rawValue))) as? [String] ?? []
+            if !unique.isEmpty {
+                defaults.set(unique, forKey: favoriteWorldsKey)
+            }
+        }
+    }
+
+    public func nextSelectedWorld(after current: DioramaWorldID) -> DioramaWorldID {
+        let list = selectedWorlds
+        guard let idx = list.firstIndex(of: current) else { return list.first ?? .tokyo }
+        return list[(idx + 1) % list.count]
     }
 
     public func saveSnapshot(_ snapshot: WorldWeatherSnapshot) {

@@ -34,7 +34,7 @@ xcrun simctl boot "$DEVICE_UDID" || true
 xcrun simctl bootstatus "$DEVICE_UDID" -b
 xcrun simctl install "$DEVICE_UDID" "$APP"
 
-for WORLD in tokyo zermatt peggysCove kyoto; do
+for WORLD in tokyo london arabia newYork zermatt peggysCove kyoto; do
   xcrun simctl terminate "$DEVICE_UDID" com.rookiei1.pocketsky || true
   xcrun simctl launch "$DEVICE_UDID" com.rookiei1.pocketsky -PocketSkyWorld "$WORLD" -PocketSkyShowcaseOnly
   sleep 4

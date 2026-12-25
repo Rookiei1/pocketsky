@@ -228,4 +228,142 @@ enum ProceduralTextures {
             }
         }
     }
+
+    static func londonClockFaceTexture() -> UIImage {
+        let size = CGSize(width: 128, height: 128)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            UIColor(red: 0.35, green: 0.27, blue: 0.16, alpha: 1.0).setFill()
+            cg.fill(CGRect(origin: .zero, size: size))
+
+            // Warm glowing ivory clock dial
+            UIColor(red: 1.0, green: 0.94, blue: 0.74, alpha: 1.0).setFill()
+            cg.fillEllipse(in: CGRect(x: 12, y: 12, width: 104, height: 104))
+
+            // Ornate brass border
+            UIColor(red: 0.75, green: 0.56, blue: 0.22, alpha: 1.0).setStroke()
+            cg.setLineWidth(6)
+            cg.strokeEllipse(in: CGRect(x: 12, y: 12, width: 104, height: 104))
+
+            // 12 hour ticks
+            UIColor(red: 0.14, green: 0.12, blue: 0.10, alpha: 1.0).setStroke()
+            cg.setLineWidth(3)
+            let c = CGPoint(x: 64, y: 64)
+            for i in 0..<12 {
+                let ang = CGFloat(i) * (.pi / 6.0)
+                let p1 = CGPoint(x: c.x + cos(ang) * 38, y: c.y + sin(ang) * 38)
+                let p2 = CGPoint(x: c.x + cos(ang) * 46, y: c.y + sin(ang) * 46)
+                cg.move(to: p1); cg.addLine(to: p2)
+            }
+            cg.strokePath()
+
+            // Classic clock hands (10:10)
+            cg.setLineWidth(5)
+            cg.setLineCap(.round)
+            cg.move(to: c); cg.addLine(to: CGPoint(x: 44, y: 46))
+            cg.move(to: c); cg.addLine(to: CGPoint(x: 88, y: 44))
+            cg.strokePath()
+        }
+    }
+
+    static func londonCobbleRoadTexture() -> UIImage {
+        let size = CGSize(width: 512, height: 512)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            // Wet London stone pavement
+            UIColor(red: 0.23, green: 0.25, blue: 0.30, alpha: 1.0).setFill()
+            cg.fill(CGRect(origin: .zero, size: size))
+
+            // Cobblestone grid hint
+            UIColor(white: 1.0, alpha: 0.05).setStroke()
+            cg.setLineWidth(2)
+            for y in stride(from: 0, through: 512, by: 24) {
+                cg.move(to: CGPoint(x: 0, y: y)); cg.addLine(to: CGPoint(x: 512, y: y))
+            }
+            cg.strokePath()
+
+            // Westminster avenue
+            UIColor(red: 0.13, green: 0.14, blue: 0.18, alpha: 1.0).setFill()
+            cg.fill(CGRect(x: 0, y: 265, width: 512, height: 120))
+
+            // White dashed road markings
+            UIColor(white: 0.9, alpha: 0.78).setFill()
+            for x in stride(from: 24, to: 480, by: 68) {
+                cg.fill(CGRect(x: x, y: 322, width: 38, height: 5))
+            }
+
+            // River Thames strip along front edge
+            UIColor(red: 0.10, green: 0.24, blue: 0.34, alpha: 1.0).setFill()
+            cg.fill(CGRect(x: 0, y: 405, width: 512, height: 107))
+
+            // Stone embankment wall edge
+            UIColor(red: 0.45, green: 0.44, blue: 0.42, alpha: 1.0).setFill()
+            cg.fill(CGRect(x: 0, y: 392, width: 512, height: 15))
+        }
+    }
+
+    static func arabiaSandTexture() -> UIImage {
+        let size = CGSize(width: 512, height: 512)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            // Warm golden Arabian desert sand gradient
+            let colors = [
+                UIColor(red: 0.87, green: 0.69, blue: 0.44, alpha: 1.0).cgColor,
+                UIColor(red: 0.78, green: 0.56, blue: 0.33, alpha: 1.0).cgColor
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 1.0]) {
+                cg.drawLinearGradient(grad, start: .zero, end: CGPoint(x: 512, y: 512), options: [])
+            }
+
+            // Soft sculpted wind-swept sand ripple lines
+            UIColor(red: 0.95, green: 0.82, blue: 0.58, alpha: 0.28).setStroke()
+            cg.setLineWidth(5)
+            for row in 0..<10 {
+                let yBase = CGFloat(row) * 54 + 20
+                cg.move(to: CGPoint(x: 0, y: yBase))
+                cg.addCurve(
+                    to: CGPoint(x: 512, y: yBase + 14),
+                    control1: CGPoint(x: 170, y: yBase - 22),
+                    control2: CGPoint(x: 340, y: yBase + 32)
+                )
+            }
+            cg.strokePath()
+
+            // Geometric sandstone courtyard mosaic plaza around center-left
+            UIColor(red: 0.83, green: 0.73, blue: 0.58, alpha: 0.88).setFill()
+            cg.fill(CGRect(x: 32, y: 240, width: 225, height: 220))
+            UIColor(red: 0.62, green: 0.48, blue: 0.32, alpha: 0.45).setStroke()
+            cg.setLineWidth(3)
+            cg.stroke(CGRect(x: 42, y: 250, width: 205, height: 200))
+        }
+    }
+
+    static func nyAvenueRoadTexture() -> UIImage {
+        let size = CGSize(width: 512, height: 512)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            // Concrete Manhattan sidewalk
+            UIColor(red: 0.30, green: 0.32, blue: 0.37, alpha: 1.0).setFill()
+            cg.fill(CGRect(origin: .zero, size: size))
+
+            // Midtown Avenue asphalt
+            UIColor(red: 0.11, green: 0.12, blue: 0.15, alpha: 1.0).setFill()
+            cg.fill(CGRect(x: 0, y: 270, width: 512, height: 175))
+
+            // Iconic Manhattan double yellow center line
+            UIColor(red: 0.96, green: 0.76, blue: 0.18, alpha: 1.0).setFill()
+            cg.fill(CGRect(x: 0, y: 350, width: 512, height: 5))
+            cg.fill(CGRect(x: 0, y: 360, width: 512, height: 5))
+
+            // White avenue crosswalk
+            UIColor(white: 0.92, alpha: 0.88).setFill()
+            for i in 0..<6 {
+                cg.fill(CGRect(x: 315, y: 282 + i * 26, width: 72, height: 13))
+            }
+        }
+    }
 }

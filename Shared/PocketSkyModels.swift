@@ -4,10 +4,13 @@ import SwiftUI
 import UIKit
 #endif
 
-// MARK: - Core Domain Types
+// MARK: - Core Domain Types (7 Global 3D Diorama Worlds)
 
 public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendable {
     case tokyo
+    case london
+    case arabia
+    case newYork
     case zermatt
     case peggysCove
     case kyoto
@@ -17,15 +20,33 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
     public var displayName: String {
         switch self {
         case .tokyo: return "Tokyo"
+        case .london: return "London"
+        case .arabia: return "Riyadh"
+        case .newYork: return "New York"
         case .zermatt: return "Zermatt"
         case .peggysCove: return "Peggy's Cove"
         case .kyoto: return "Kyoto"
         }
     }
 
+    public var themeSubtitle: String {
+        switch self {
+        case .tokyo: return "Neon Rain Crossing"
+        case .london: return "Big Ben & Thames"
+        case .arabia: return "Arabian Oasis & Spire"
+        case .newYork: return "Midtown Art Deco"
+        case .zermatt: return "Alpine Snow Chalet"
+        case .peggysCove: return "Storm Lighthouse"
+        case .kyoto: return "Sakura Koi Shrine"
+        }
+    }
+
     public var country: String {
         switch self {
         case .tokyo: return "Japan"
+        case .london: return "United Kingdom"
+        case .arabia: return "Saudi Arabia"
+        case .newYork: return "United States"
         case .zermatt: return "Switzerland"
         case .peggysCove: return "Canada"
         case .kyoto: return "Japan"
@@ -35,6 +56,9 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
     public var latitude: Double {
         switch self {
         case .tokyo: return 35.6762
+        case .london: return 51.5072
+        case .arabia: return 24.7136
+        case .newYork: return 40.7128
         case .zermatt: return 46.0207
         case .peggysCove: return 44.4917
         case .kyoto: return 35.0116
@@ -44,6 +68,9 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
     public var longitude: Double {
         switch self {
         case .tokyo: return 139.6503
+        case .london: return -0.1276
+        case .arabia: return 46.6753
+        case .newYork: return -74.0060
         case .zermatt: return 7.7491
         case .peggysCove: return -63.9181
         case .kyoto: return 135.7681
@@ -53,6 +80,9 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
     public var timeZoneIdentifier: String {
         switch self {
         case .tokyo, .kyoto: return "Asia/Tokyo"
+        case .london: return "Europe/London"
+        case .arabia: return "Asia/Riyadh"
+        case .newYork: return "America/New_York"
         case .zermatt: return "Europe/Zurich"
         case .peggysCove: return "America/Halifax"
         }
@@ -68,6 +98,87 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
         let all = DioramaWorldID.allCases
         guard let idx = all.firstIndex(of: self) else { return .tokyo }
         return all[(idx - 1 + all.count) % all.count]
+    }
+}
+
+/// Controls whether a 3D world displays the user's OWN local weather or the world's real city weather.
+public enum WeatherFeedMode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case localWeather
+    case cityLive
+    case sandbox
+
+    public var id: String { rawValue }
+
+    public var shortTitle: String {
+        switch self {
+        case .localWeather: return "My Weather"
+        case .cityLive: return "City Live"
+        case .sandbox: return "Sandbox"
+        }
+    }
+}
+
+public struct CityPreset: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let country: String
+    public let regionTag: String
+    public let latitude: Double
+    public let longitude: Double
+    public let timeZoneIdentifier: String
+    public let recommendedWorld: DioramaWorldID
+
+    public init(
+        id: String,
+        name: String,
+        country: String,
+        regionTag: String,
+        latitude: Double,
+        longitude: Double,
+        timeZoneIdentifier: String,
+        recommendedWorld: DioramaWorldID
+    ) {
+        self.id = id
+        self.name = name
+        self.country = country
+        self.regionTag = regionTag
+        self.latitude = latitude
+        self.longitude = longitude
+        self.timeZoneIdentifier = timeZoneIdentifier
+        self.recommendedWorld = recommendedWorld
+    }
+}
+
+public enum GlobalCityDirectory {
+    public static let majorCities: [CityPreset] = [
+        // Middle East & Gulf
+        CityPreset(id: "riyadh", name: "Riyadh", country: "Saudi Arabia", regionTag: "Middle East", latitude: 24.7136, longitude: 46.6753, timeZoneIdentifier: "Asia/Riyadh", recommendedWorld: .arabia),
+        CityPreset(id: "jeddah", name: "Jeddah", country: "Saudi Arabia", regionTag: "Middle East", latitude: 21.4858, longitude: 39.1925, timeZoneIdentifier: "Asia/Riyadh", recommendedWorld: .arabia),
+        CityPreset(id: "dubai", name: "Dubai", country: "UAE", regionTag: "Middle East", latitude: 25.2048, longitude: 55.2708, timeZoneIdentifier: "Asia/Dubai", recommendedWorld: .arabia),
+        CityPreset(id: "doha", name: "Doha", country: "Qatar", regionTag: "Middle East", latitude: 25.2854, longitude: 51.5310, timeZoneIdentifier: "Asia/Qatar", recommendedWorld: .arabia),
+
+        // Europe
+        CityPreset(id: "london", name: "London", country: "United Kingdom", regionTag: "Europe", latitude: 51.5072, longitude: -0.1276, timeZoneIdentifier: "Europe/London", recommendedWorld: .london),
+        CityPreset(id: "paris", name: "Paris", country: "France", regionTag: "Europe", latitude: 48.8566, longitude: 2.3522, timeZoneIdentifier: "Europe/Paris", recommendedWorld: .london),
+        CityPreset(id: "zermatt", name: "Zermatt", country: "Switzerland", regionTag: "Europe", latitude: 46.0207, longitude: 7.7491, timeZoneIdentifier: "Europe/Zurich", recommendedWorld: .zermatt),
+        CityPreset(id: "zurich", name: "Zurich", country: "Switzerland", regionTag: "Europe", latitude: 47.3769, longitude: 8.5417, timeZoneIdentifier: "Europe/Zurich", recommendedWorld: .zermatt),
+
+        // North America
+        CityPreset(id: "new-york", name: "New York", country: "United States", regionTag: "Americas", latitude: 40.7128, longitude: -74.0060, timeZoneIdentifier: "America/New_York", recommendedWorld: .newYork),
+        CityPreset(id: "san-francisco", name: "San Francisco", country: "United States", regionTag: "Americas", latitude: 37.7749, longitude: -122.4194, timeZoneIdentifier: "America/Los_Angeles", recommendedWorld: .newYork),
+        CityPreset(id: "los-angeles", name: "Los Angeles", country: "United States", regionTag: "Americas", latitude: 34.0522, longitude: -118.2437, timeZoneIdentifier: "America/Los_Angeles", recommendedWorld: .newYork),
+        CityPreset(id: "peggys-cove", name: "Peggy's Cove", country: "Canada", regionTag: "Americas", latitude: 44.4917, longitude: -63.9181, timeZoneIdentifier: "America/Halifax", recommendedWorld: .peggysCove),
+
+        // Asia-Pacific
+        CityPreset(id: "tokyo", name: "Tokyo", country: "Japan", regionTag: "Asia-Pacific", latitude: 35.6762, longitude: 139.6503, timeZoneIdentifier: "Asia/Tokyo", recommendedWorld: .tokyo),
+        CityPreset(id: "kyoto", name: "Kyoto", country: "Japan", regionTag: "Asia-Pacific", latitude: 35.0116, longitude: 135.7681, timeZoneIdentifier: "Asia/Tokyo", recommendedWorld: .kyoto),
+        CityPreset(id: "seoul", name: "Seoul", country: "South Korea", regionTag: "Asia-Pacific", latitude: 37.5665, longitude: 126.9780, timeZoneIdentifier: "Asia/Seoul", recommendedWorld: .tokyo),
+        CityPreset(id: "singapore", name: "Singapore", country: "Singapore", regionTag: "Asia-Pacific", latitude: 1.3521, longitude: 103.8198, timeZoneIdentifier: "Asia/Singapore", recommendedWorld: .tokyo),
+        CityPreset(id: "sydney", name: "Sydney", country: "Australia", regionTag: "Asia-Pacific", latitude: -33.8688, longitude: 151.2093, timeZoneIdentifier: "Australia/Sydney", recommendedWorld: .peggysCove)
+    ]
+
+    public static func preset(id: String) -> CityPreset? {
+        majorCities.first { $0.id == id }
     }
 }
 
@@ -189,6 +300,7 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
     public var source: WeatherDataSource
     public var attributionURLString: String
     public var updatedAt: Date
+    public var drivenByLocalCity: String?
 
     public init(
         worldID: DioramaWorldID,
@@ -205,7 +317,8 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
         daily: [DailyPoint],
         source: WeatherDataSource,
         attributionURLString: String = "https://weatherkit.apple.com/legal-attribution.html",
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        drivenByLocalCity: String? = nil
     ) {
         self.worldID = worldID
         self.cityName = cityName
@@ -222,6 +335,7 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
         self.source = source
         self.attributionURLString = attributionURLString
         self.updatedAt = updatedAt
+        self.drivenByLocalCity = drivenByLocalCity
     }
 }
 
@@ -234,6 +348,21 @@ public enum WorldCatalog {
         case (.tokyo, .rain): return "Easing off before dawn"
         case (.tokyo, .snow): return "Quiet flakes over the crossing"
         case (.tokyo, .gale): return "Gusty showers across the neon strip"
+
+        case (.london, .clear): return "Golden light over Westminster"
+        case (.london, .rain): return "Classic drizzle by Big Ben"
+        case (.london, .snow): return "Soft snow along the Thames"
+        case (.london, .gale): return "Brisk wind sweeping the bridge"
+
+        case (.arabia, .clear): return "Warm desert stars above the spire"
+        case (.arabia, .rain): return "Rare desert rain shimmering on sand"
+        case (.arabia, .snow): return "Surreal frost over golden dunes"
+        case (.arabia, .gale): return "Warm desert breeze through the palms"
+
+        case (.newYork, .clear): return "Clear skyline, cabs humming below"
+        case (.newYork, .rain): return "Neon reflections on Midtown asphalt"
+        case (.newYork, .snow): return "Winter hush over Fifth Avenue"
+        case (.newYork, .gale): return "Wind tunneling down the avenue"
 
         case (.zermatt, .clear): return "Clear and cold, alpine stillness"
         case (.zermatt, .rain): return "Sleet tapping on timber eaves"
@@ -268,6 +397,54 @@ public enum WorldCatalog {
                 poeticCaption: poeticCaption(for: .tokyo, weather: .rain),
                 hourly: syntheticHourly(baseTemp: 10, baseWeather: .rain, baseWind: 18),
                 daily: defaultWeekly(baseTemp: 12, weather: .rain),
+                source: .preview
+            )
+        case .london:
+            return WorldWeatherSnapshot(
+                worldID: .london,
+                cityName: "London",
+                country: "United Kingdom",
+                temperatureC: 9,
+                weather: .rain,
+                windKmh: 24,
+                windDirectionDeg: 245,
+                snowDepthCm: 0,
+                localHour: 18.4,
+                poeticCaption: poeticCaption(for: .london, weather: .rain),
+                hourly: syntheticHourly(baseTemp: 9, baseWeather: .rain, baseWind: 24),
+                daily: defaultWeekly(baseTemp: 10, weather: .rain),
+                source: .preview
+            )
+        case .arabia:
+            return WorldWeatherSnapshot(
+                worldID: .arabia,
+                cityName: "Riyadh",
+                country: "Saudi Arabia",
+                temperatureC: 27,
+                weather: .clear,
+                windKmh: 15,
+                windDirectionDeg: 115,
+                snowDepthCm: 0,
+                localHour: 17.8,
+                poeticCaption: poeticCaption(for: .arabia, weather: .clear),
+                hourly: syntheticHourly(baseTemp: 27, baseWeather: .clear, baseWind: 15),
+                daily: defaultWeekly(baseTemp: 29, weather: .clear),
+                source: .preview
+            )
+        case .newYork:
+            return WorldWeatherSnapshot(
+                worldID: .newYork,
+                cityName: "New York",
+                country: "United States",
+                temperatureC: 7,
+                weather: .clear,
+                windKmh: 19,
+                windDirectionDeg: 295,
+                snowDepthCm: 0,
+                localHour: 20.5,
+                poeticCaption: poeticCaption(for: .newYork, weather: .clear),
+                hourly: syntheticHourly(baseTemp: 7, baseWeather: .clear, baseWind: 19),
+                daily: defaultWeekly(baseTemp: 8, weather: .clear),
                 source: .preview
             )
         case .zermatt:
@@ -454,7 +631,7 @@ public struct AtmosphereState: Sendable, Equatable {
         SkyKeyframe(h: 24.0, top: RGBColor(hex: 0x0C1026), bot: RGBColor(hex: 0x1E1C42), sun: RGBColor(hex: 0x7D98E8), amb: RGBColor(hex: 0x3B4275), night: 1.0)
     ]
 
-    public static func compute(hour: Double, weather: WeatherKind) -> AtmosphereState {
+    public static func compute(hour: Double, weather: WeatherKind, world: DioramaWorldID? = nil) -> AtmosphereState {
         let wrapped = ((hour.truncatingRemainder(dividingBy: 24.0)) + 24.0).truncatingRemainder(dividingBy: 24.0)
         var k0 = keyframes[0]
         var k1 = keyframes[1]
@@ -474,6 +651,12 @@ public struct AtmosphereState: Sendable, Equatable {
         let amb = k0.amb.mixed(with: k1.amb, t: f)
         let night = k0.night + (k1.night - k0.night) * f
 
+        // Subtle warm desert amber atmosphere tint for Arabian world
+        if world == .arabia && weather == .clear {
+            top = top.mixed(with: RGBColor(hex: 0x2A1F47), t: night * 0.25)
+            bot = bot.mixed(with: RGBColor(hex: 0xE6A15C), t: (1.0 - night) * 0.32)
+        }
+
         let tintTop: RGBColor
         let tintBot: RGBColor
         let mixAmount: Double
@@ -486,7 +669,7 @@ public struct AtmosphereState: Sendable, Equatable {
         case .clear:
             tintTop = RGBColor(hex: 0xFFFFFF); tintBot = RGBColor(hex: 0xFFFFFF); mixAmount = 0.0
             cloudDay = RGBColor(hex: 0xF5F8FF); cloudNight = RGBColor(hex: 0x3F476B)
-            cloudScale = 0.68; windStrength = 0.15
+            cloudScale = world == .arabia ? 0.45 : 0.68; windStrength = 0.15
         case .rain:
             tintTop = RGBColor(hex: 0x141936); tintBot = RGBColor(hex: 0x2C2C57); mixAmount = 0.48
             cloudDay = RGBColor(hex: 0x67749C); cloudNight = RGBColor(hex: 0x2A3052)

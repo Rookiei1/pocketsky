@@ -3,66 +3,150 @@ import SwiftUI
 struct GodModeSheetView: View {
     @ObservedObject var viewModel: PocketSkyViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var searchQuery = ""
+
+    private var groupedRegions: [(String, [CityPreset])] {
+        let order = ["Middle East", "Europe", "Americas", "Asia-Pacific"]
+        return order.compactMap { region in
+            let list = GlobalCityDirectory.majorCities.filter { $0.regionTag == region }
+            return list.isEmpty ? nil : (region, list)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Miniature Worlds") {
-                    ForEach(DioramaWorldID.allCases) { world in
-                        Button {
-                            viewModel.selectWorld(world)
+                // 1. Weather Mode: My Local Weather on ANY 3D World vs World's Own Weather
+                Section {
+                    Picker("Weather Source", selection: Binding(
+                        get: { viewModel.weatherMode },
+                        set: { viewModel.setWeatherMode($0) }
+                    )) {
+                        ForEach(WeatherFeedMode.allCases) { mode in
+                            Text(mode.shortTitle).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Button {
+                        Task {
+                            await viewModel.refreshLocalWeather(requestGPSIfUnset: true)
                             dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(world.displayName)
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                    Text(world.country)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                        }
+                    } label: {
+                        Label(
+                            viewModel.homeCity != nil
+                                ? "Refresh My GPS Weather (\(viewModel.homeCity!.name))"
+                                : "Use My Local Weather (GPS)",
+                            systemImage: "location.fill"
+                        )
+                    }
+                    .disabled(viewModel.isSyncingLive)
+
+                    HStack {
+                        TextField("Search any city (e.g. Dubai, London, Riyadh)", text: $searchQuery)
+                            .textInputAutocapitalization(.words)
+                            .submitLabel(.search)
+                            .onSubmit { performSearch() }
+                        Button("Set") { performSearch() }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .disabled(searchQuery.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSyncingLive)
+                    }
+                } header: {
+                    Text("Local Weather Driver")
+                } footer: {
+                    Text("In My Weather mode, your own city's real-time Apple Weather drives whichever 3D world you pick.")
+                }
+
+                // 2. Choose Your Favorite 3D Miniature Worlds
+                Section {
+                    ForEach(DioramaWorldID.allCases) { world in
+                        let inCollection = viewModel.selectedWorlds.contains(world)
+                        HStack(spacing: 12) {
+                            Button {
+                                viewModel.toggleWorldInCollection(world)
+                            } label: {
+                                Image(systemName: inCollection ? "star.fill" : "star")
+                                    .foregroundStyle(inCollection ? .yellow : .secondary)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                if !inCollection {
+                                    viewModel.toggleWorldInCollection(world)
                                 }
-                                Spacer()
-                                if let snap = viewModel.snapshots[world] {
-                                    Text("\(snap.temperatureC)°")
-                                        .font(.title3.bold())
-                                        .foregroundStyle(.primary)
+                                viewModel.selectWorld(world)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(world.displayName)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                        Text("\(world.themeSubtitle) · \(world.country)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if let snap = viewModel.snapshots[world] {
+                                        Text("\(snap.temperatureC)°")
+                                            .font(.subheadline.bold())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if viewModel.activeWorldID == world {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.blue)
+                                    }
                                 }
-                                if viewModel.activeWorldID == world {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.blue)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text("7 Miniature 3D Worlds (Star to include in Widget)")
+                }
+
+                // 3. Major Global Cities Quick-Pick (Riyadh, Dubai, London, New York, Tokyo, ...)
+                ForEach(groupedRegions, id: \.0) { region, cities in
+                    Section("Major Cities · \(region)") {
+                        ForEach(cities) { city in
+                            Button {
+                                Task {
+                                    await viewModel.setHomeCityPreset(city, switchToRecommendedWorld: false)
+                                    dismiss()
+                                }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(city.name)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(city.country)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if viewModel.homeCity?.id == city.id {
+                                        Text("My City")
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(Color.blue.opacity(0.18), in: Capsule())
+                                            .foregroundStyle(.blue)
+                                    } else {
+                                        Text("Use Weather")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                Section("Live Weather & Location") {
-                    Button {
-                        Task { await viewModel.syncAllLiveWeather(force: true) }
-                    } label: {
-                        Label(
-                            viewModel.isSyncingLive ? "Syncing Apple Weather..." : "Sync All 4 Worlds Live",
-                            systemImage: "arrow.triangle.2.circlepath"
-                        )
-                    }
-                    .disabled(viewModel.isSyncingLive)
-
-                    Button {
-                        Task {
-                            await viewModel.bindMyLocalCityToCurrentWorld()
-                            dismiss()
-                        }
-                    } label: {
-                        Label(
-                            "Use My Current City in \(viewModel.activeWorldID.displayName)",
-                            systemImage: "location.fill"
-                        )
-                    }
-                    .disabled(viewModel.isSyncingLive)
-                }
-
-                Section("God Mode · Weather Sandbox") {
+                // 4. God Mode Sandbox Controls
+                Section("God Mode · Play With Sky & Weather") {
                     Picker("Weather", selection: Binding(
                         get: { viewModel.displayWeather },
                         set: { viewModel.setWeatherOverride($0) }
@@ -91,22 +175,28 @@ struct GodModeSheetView: View {
                     }
                 }
 
+                // 5. Widget & Apple Weather Attribution
                 Section("Home Screen Widgets") {
                     Button {
                         viewModel.saveCurrentStateToWidgetStore()
                         dismiss()
                     } label: {
-                        Label("Update Home Screen Widget Snapshot Now", systemImage: "square.grid.2x2.fill")
+                        Label("Sync Current 3D World to Widget Now", systemImage: "square.grid.2x2.fill")
+                    }
+                    Button {
+                        Task { await viewModel.syncAllWorldsLive(force: true) }
+                    } label: {
+                        Label("Refresh All Global Forecasts", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
 
                 Section {
-                    if let url = URL(string: viewModel.currentSnapshot.attributionURLString) {
+                    if let url = URL(string: viewModel.activeWeatherSnapshot.attributionURLString) {
                         Link(destination: url) {
                             HStack {
                                 Text(" Weather Data Sources")
                                 Spacer()
-                                Text(viewModel.currentSnapshot.source.badgeLabel)
+                                Text(viewModel.activeWeatherSnapshot.source.badgeLabel)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -114,7 +204,7 @@ struct GodModeSheetView: View {
                     }
                 }
             }
-            .navigationTitle("Worlds & Sandbox")
+            .navigationTitle("Worlds & Cities")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -123,7 +213,17 @@ struct GodModeSheetView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func performSearch() {
+        let q = searchQuery
+        Task {
+            if await viewModel.searchAndSetHomeCity(query: q) {
+                searchQuery = ""
+                dismiss()
+            }
+        }
     }
 }

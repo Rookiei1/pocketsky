@@ -34,6 +34,34 @@ struct ContentView: View {
                     .padding(.top, 10)
                     .padding(.horizontal, 22)
 
+                // Quick 1-Tap Local-Weather vs City-Live Pill
+                HStack(spacing: 8) {
+                    Button {
+                        viewModel.toggleLocalVsCityMode()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: viewModel.weatherMode == .localWeather ? "location.fill" : "globe")
+                                .font(.system(size: 10.5, weight: .bold))
+                            if viewModel.weatherMode == .localWeather {
+                                Text(viewModel.homeCity != nil ? "My Weather · \(viewModel.homeCity!.name)" : "My Local Weather")
+                            } else if viewModel.weatherMode == .sandbox {
+                                Text("Sandbox Mode")
+                            } else {
+                                Text("\(viewModel.activeWorldID.displayName) Live")
+                            }
+                        }
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5.5)
+                        .background(Color.black.opacity(0.24), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.20), lineWidth: 1))
+                    }
+                    Spacer()
+                }
+                .padding(.top, 8)
+                .padding(.horizontal, 22)
+
                 if let toast = viewModel.toastMessage {
                     Text(toast)
                         .font(.system(size: 12.5, weight: .semibold))
@@ -42,36 +70,36 @@ struct ContentView: View {
                         .padding(.vertical, 7)
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                        .padding(.top, 10)
+                        .padding(.top, 8)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
                 Spacer()
 
-                // World Switcher Dots + Sound & Sandbox Controls
+                // World Switcher Dots (User's Selected Collection) + Controls
                 HStack(spacing: 12) {
                     Button {
                         showSandboxSheet = true
                     } label: {
-                        Image(systemName: "slider.horizontal.3")
+                        Image(systemName: "globe.americas.fill")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 38, height: 38)
                             .background(Color.black.opacity(0.28), in: Circle())
                             .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
                     }
-                    .accessibilityLabel("Worlds and God Mode")
+                    .accessibilityLabel("Worlds and Cities")
 
                     Spacer()
 
-                    HStack(spacing: 7) {
-                        ForEach(DioramaWorldID.allCases) { world in
+                    HStack(spacing: 6) {
+                        ForEach(viewModel.selectedWorlds) { world in
                             Button {
                                 viewModel.selectWorld(world)
                             } label: {
                                 Capsule()
                                     .fill(Color.white.opacity(viewModel.activeWorldID == world ? 1.0 : 0.34))
-                                    .frame(width: viewModel.activeWorldID == world ? 22 : 7, height: 7)
+                                    .frame(width: viewModel.activeWorldID == world ? 20 : 6.5, height: 6.5)
                                     .animation(.spring(response: 0.28, dampingFraction: 0.8), value: viewModel.activeWorldID)
                             }
                             .accessibilityLabel(world.displayName)
@@ -106,13 +134,13 @@ struct ContentView: View {
                     .padding(.bottom, 8)
 
                 // Mandatory Apple Weather Attribution Footer
-                if let legalURL = URL(string: viewModel.currentSnapshot.attributionURLString) {
+                if let legalURL = URL(string: viewModel.activeWeatherSnapshot.attributionURLString) {
                     Link(destination: legalURL) {
                         HStack(spacing: 5) {
                             Text(" Weather")
                                 .fontWeight(.semibold)
                             Text("·")
-                            Text(viewModel.isGodModeOverride ? "Sandbox" : viewModel.currentSnapshot.source.badgeLabel)
+                            Text(viewModel.weatherMode == .sandbox ? "Sandbox" : viewModel.activeWeatherSnapshot.source.badgeLabel)
                         }
                         .font(.system(size: 11))
                         .foregroundStyle(Color.white.opacity(0.58))
@@ -125,7 +153,7 @@ struct ContentView: View {
             GodModeSheetView(viewModel: viewModel)
         }
         .task {
-            await viewModel.syncAllLiveWeather(force: false)
+            await viewModel.initialSync()
         }
     }
 
@@ -133,14 +161,15 @@ struct ContentView: View {
 
     @ViewBuilder
     private var headerSection: some View {
+        let snap = viewModel.activeWeatherSnapshot
         switch viewModel.activeWorldID {
         case .zermatt:
-            let dayTitle = viewModel.currentSnapshot.daily.indices.contains(viewModel.zermattSelectedDayIndex)
-                ? viewModel.currentSnapshot.daily[viewModel.zermattSelectedDayIndex].weekdayFull
+            let dayTitle = snap.daily.indices.contains(viewModel.zermattSelectedDayIndex)
+                ? snap.daily[viewModel.zermattSelectedDayIndex].weekdayFull
                 : "Friday"
             VStack(spacing: 4) {
                 Text(dayTitle)
-                    .font(.system(size: 34, weight: .bold, design: .default))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.22), radius: 8, y: 2)
                 Text(viewModel.poeticCaption)
@@ -164,21 +193,22 @@ struct ContentView: View {
                     }
                     Spacer()
                 }
-                Text(viewModel.currentSnapshot.cityName)
+                Text(snap.cityName)
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white)
             }
             .frame(height: 38)
 
-        case .tokyo, .kyoto:
+        case .tokyo, .london, .arabia, .newYork, .kyoto:
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(viewModel.currentSnapshot.cityName)
+                    Text(snap.cityName)
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(.white)
                     Text(viewModel.poeticCaption)
                         .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(Color.white.opacity(0.82))
+                        .lineLimit(2)
                 }
                 Spacer()
                 Text("\(viewModel.shownTemperatureC)°")
@@ -194,8 +224,9 @@ struct ContentView: View {
 
     @ViewBuilder
     private var bottomSignatureCard: some View {
+        let snap = viewModel.activeWeatherSnapshot
         switch viewModel.activeWorldID {
-        case .tokyo, .kyoto:
+        case .tokyo, .london, .arabia, .newYork, .kyoto:
             VStack(spacing: 10) {
                 HStack {
                     Text(WorldCatalog.formatHour12(viewModel.displayHour))
@@ -241,14 +272,14 @@ struct ContentView: View {
             }
 
         case .zermatt:
-            let days = viewModel.currentSnapshot.daily
+            let days = snap.daily
             VStack(spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Snow in \(viewModel.currentSnapshot.cityName)")
+                    Text("Snow in \(snap.cityName)")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(red: 0.28, green: 0.30, blue: 0.40))
                     Spacer()
-                    Text("\(max(viewModel.currentSnapshot.snowDepthCm, 31)) cm")
+                    Text("\(max(snap.snowDepthCm, 31)) cm")
                         .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(Color(red: 0.08, green: 0.10, blue: 0.18))
                 }
@@ -320,8 +351,8 @@ struct ContentView: View {
                         Image(systemName: "location.north.fill")
                             .font(.system(size: 26, weight: .bold))
                             .foregroundStyle(.white)
-                            .rotationEffect(.degrees(viewModel.currentSnapshot.windDirectionDeg))
-                            .animation(.spring(response: 0.55, dampingFraction: 0.72), value: viewModel.currentSnapshot.windDirectionDeg)
+                            .rotationEffect(.degrees(snap.windDirectionDeg))
+                            .animation(.spring(response: 0.55, dampingFraction: 0.72), value: snap.windDirectionDeg)
                     }
                 }
 
