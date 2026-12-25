@@ -1,0 +1,258 @@
+require "shellwords"
+require "fileutils"
+require "tmpdir"
+
+default_platform(:ios)
+
+APP_BUNDLE_ID = "com.rookiei1.pocketsky"
+WIDGET_BUNDLE_ID = "com.rookiei1.pocketsky.widget"
+APP_GROUP_ID = "group.com.rookiei1.pocketsky"
+APP_SKU = "pocketsky-iphone-001"
+MATCH_BRANCH = "signing-assets-v2"
+PROJECT_ROOT = File.expand_path("..", File.dirname(__FILE__))
+require File.join(PROJECT_ROOT, "ci", "signing_identity")
+
+def append_summary(text)
+  path = ENV["GITHUB_STEP_SUMMARY"]
+  File.open(path, "a") { |file| file.puts(text) } unless path.to_s.empty?
+  UI.message(text)
+end
+
+def raise_if_agreement(error)
+  message = error.to_s
+  return unless message.include?("REQUIRED_AGREEMENTS") || message.include?("required agreement")
+  UI.user_error!(<<~MSG)
+    Apple returned REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED.
+    Open https://appstoreconnect.apple.com/business -> Agreements, Tax, and Banking and accept any pending agreement.
+  MSG
+end
+
+def apple_call
+  yield
+rescue => error
+  raise_if_agreement(error)
+  raise
+end
+
+platform :ios do
+  private_lane :apple_api do
+    ensure_env_vars(env_vars: ["ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH"])
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH"),
+      duration: 1200,
+      in_house: false
+    )
+  end
+
+  private_lane :registration_report do
+    app_bundle = apple_call { Spaceship::ConnectAPI::BundleId.find(APP_BUNDLE_ID) }
+    widget_bundle = apple_call { Spaceship::ConnectAPI::BundleId.find(WIDGET_BUNDLE_ID) }
+    app_record = apple_call { Spaceship::ConnectAPI::App.find(APP_BUNDLE_ID) }
+    missing = []
+    if app_bundle.nil?
+      missing << "Developer App ID missing: #{APP_BUNDLE_ID} (enable App Groups -> #{APP_GROUP_ID} AND WeatherKit under Capabilities + App Services)."
+    end
+    if widget_bundle.nil?
+      missing << "Developer Widget App ID missing: #{WIDGET_BUNDLE_ID} (enable App Groups -> #{APP_GROUP_ID})."
+    end
+    if app_record.nil?
+      missing << "App Store Connect record missing: PocketSky (iOS, en-US, Bundle ID #{APP_BUNDLE_ID}, SKU #{APP_SKU})."
+    end
+    { app_bundle: app_bundle, widget_bundle: widget_bundle, app_record: app_record, missing: missing }
+  end
+
+  private_lane :install_existing_identity do |options|
+    ensure_env_vars(env_vars: ["MATCH_PASSWORD", "SIGNING_CERTIFICATE_ID", "SIGNING_STORE_URL"])
+    certificate_id = ENV.fetch("SIGNING_CERTIFICATE_ID")
+    remote = apple_call { Spaceship::ConnectAPI::Certificate.get(certificate_id: certificate_id) }
+    UI.user_error!("Signing certificate #{certificate_id} is unavailable in this Apple Team. Refusing to create a new one.") if remote.nil?
+    UI.user_error!("Expected a valid Distribution certificate. Refusing to create or revoke one.") unless remote.valid? && ["DISTRIBUTION", "IOS_DISTRIBUTION"].include?(remote.certificate_type)
+    setup_ci(timeout: 0) if ENV["CI"]
+    ENV["MATCH_READONLY"] = "true"
+    keychain_name = ENV.fetch("MATCH_KEYCHAIN_NAME", "login.keychain")
+    keychain_path = FastlaneCore::Helper.keychain_path(keychain_name)
+    raw = Dir.mktmpdir("pocketsky-identity-", ENV.fetch("RUNNER_TEMP", Dir.tmpdir))
+    begin
+      match(
+        type: "appstore",
+        platform: "ios",
+        app_identifier: [APP_BUNDLE_ID, WIDGET_BUNDLE_ID],
+        api_key: options.fetch(:api_key),
+        git_url: ENV.fetch("SIGNING_STORE_URL"),
+        git_branch: MATCH_BRANCH,
+        clone_branch_directly: true,
+        readonly: true,
+        certificate_id: certificate_id,
+        skip_provisioning_profiles: true,
+        renew_expired_certs: false,
+        output_path: raw,
+        keychain_name: keychain_name,
+        keychain_password: ENV.fetch("MATCH_KEYCHAIN_PASSWORD", ""),
+        skip_docs: true
+      )
+      identity = PocketSkySigning.verify_identity(
+        raw: raw,
+        cert_id: certificate_id,
+        apple_certificate: remote.certificate_content,
+        keychain: keychain_path
+      )
+      append_summary("### Existing identity verified\nReused distribution certificate `#{certificate_id}` for Team `#{identity[:team_id]}`. No certificate was created or revoked.")
+      identity
+    ensure
+      FileUtils.remove_entry_secure(raw) if raw && File.directory?(raw)
+    end
+  end
+
+  private_lane :prepare_profiles do |options|
+    identity = options.fetch(:identity)
+    api_key = options.fetch(:api_key)
+    directory = File.join(ENV.fetch("RUNNER_TEMP", Dir.tmpdir), "pocketsky-profiles")
+    FileUtils.mkdir_p(directory, mode: 0o700)
+
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: APP_BUNDLE_ID,
+      platform: "ios",
+      cert_id: ENV.fetch("SIGNING_CERTIFICATE_ID"),
+      force: false,
+      skip_certificate_verification: false,
+      skip_install: true,
+      output_path: directory,
+      filename: "PocketSky.mobileprovision"
+    )
+    app_profile_path = lane_context[SharedValues::SIGH_PROFILE_PATH]
+    app_profile = PocketSkySigning.verify_profile(
+      path: app_profile_path,
+      bundle_id: APP_BUNDLE_ID,
+      identity: identity,
+      require_app_group: APP_GROUP_ID,
+      require_weatherkit: true
+    )
+    FastlaneCore::ProvisioningProfile.install(app_profile_path)
+
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: WIDGET_BUNDLE_ID,
+      platform: "ios",
+      cert_id: ENV.fetch("SIGNING_CERTIFICATE_ID"),
+      force: false,
+      skip_certificate_verification: false,
+      skip_install: true,
+      output_path: directory,
+      filename: "PocketSkyWidget.mobileprovision"
+    )
+    widget_profile_path = lane_context[SharedValues::SIGH_PROFILE_PATH]
+    widget_profile = PocketSkySigning.verify_profile(
+      path: widget_profile_path,
+      bundle_id: WIDGET_BUNDLE_ID,
+      identity: identity,
+      require_app_group: APP_GROUP_ID,
+      require_weatherkit: false
+    )
+    FastlaneCore::ProvisioningProfile.install(widget_profile_path)
+
+    append_summary("### Profiles ready\n- App profile: `#{app_profile.fetch('Name')}`\n- Widget profile: `#{widget_profile.fetch('Name')}`")
+    {
+      team_id: identity.fetch(:team_id),
+      fingerprint: identity.fetch(:fingerprint),
+      app_profile_name: app_profile.fetch("Name"),
+      widget_profile_name: widget_profile.fetch("Name")
+    }
+  end
+
+  desc "Read Apple registration and verify the existing signing identity without modifying Apple Portal."
+  lane :diagnose do
+    api_key = apple_api
+    report = registration_report
+    identity = install_existing_identity(api_key: api_key)
+    if report[:missing].empty?
+      append_summary("### Diagnosis passed\n- Main App ID `#{APP_BUNDLE_ID}`\n- Widget App ID `#{WIDGET_BUNDLE_ID}`\n- App Store Connect App `#{report[:app_record].id}`\n- Team `#{identity[:team_id]}`")
+      UI.success("Read-only diagnosis passed.")
+    else
+      append_summary("### Registration still required\n" + report[:missing].map { |item| "- #{item}" }.join("\n"))
+      UI.user_error!("Registration incomplete:\n" + report[:missing].join("\n"))
+    end
+  end
+
+  desc "Prepare App Store provisioning profiles for App + Widget targets using the existing certificate."
+  lane :bootstrap do
+    api_key = apple_api
+    report = registration_report
+    UI.user_error!("Complete Developer Portal / ASC registration first:\n" + report[:missing].join("\n")) unless report[:missing].empty?
+    identity = install_existing_identity(api_key: api_key)
+    prepare_profiles(api_key: api_key, identity: identity)
+    UI.success("Bootstrap finished. Profiles verified for App + Widget.")
+  end
+
+  desc "Build, sign, verify, and upload PocketSky (+ WidgetKit) to TestFlight."
+  lane :release_testflight do
+    api_key = apple_api
+    report = registration_report
+    UI.user_error!("Complete Developer Portal / ASC registration first:\n" + report[:missing].join("\n")) unless report[:missing].empty?
+    identity = install_existing_identity(api_key: api_key)
+    signing = prepare_profiles(api_key: api_key, identity: identity)
+
+    project_path = File.join(PROJECT_ROOT, "PocketSky.xcodeproj")
+    archive_path = File.join(PROJECT_ROOT, "build", "PocketSky.xcarchive")
+    ipa_directory = File.join(PROJECT_ROOT, "build", "ios", "ipa")
+    version = get_version_number(xcodeproj: project_path, target: "PocketSky")
+    latest = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: APP_BUNDLE_ID,
+      version: version,
+      initial_build_number: 0
+    )
+    build_number = [latest.to_i + 1, ENV.fetch("GITHUB_RUN_NUMBER", "1").to_i].max
+
+    xcargs = {
+      "DEVELOPMENT_TEAM" => signing[:team_id],
+      "CURRENT_PROJECT_VERSION" => build_number.to_s,
+      "CODE_SIGN_STYLE" => "Manual",
+      "CODE_SIGN_IDENTITY" => signing[:fingerprint],
+      "POCKETSKY_PROFILE" => signing[:app_profile_name],
+      "POCKETSKY_WIDGET_PROFILE" => signing[:widget_profile_name]
+    }.map { |key, value| "#{key}=#{value.shellescape}" }.join(" ")
+
+    build_app(
+      project: project_path,
+      scheme: "PocketSky",
+      clean: true,
+      export_method: "app-store",
+      archive_path: archive_path,
+      output_directory: ipa_directory,
+      output_name: "PocketSky.ipa",
+      buildlog_path: File.join(PROJECT_ROOT, "build", "logs"),
+      skip_profile_detection: true,
+      xcargs: xcargs,
+      export_options: {
+        signingStyle: "manual",
+        signingCertificate: signing[:fingerprint],
+        teamID: signing[:team_id],
+        provisioningProfiles: {
+          APP_BUNDLE_ID => signing[:app_profile_name],
+          WIDGET_BUNDLE_ID => signing[:widget_profile_name]
+        }
+      }
+    )
+
+    sh(
+      "python3", File.join(PROJECT_ROOT, "ci", "verify_release.py"),
+      "--archive", archive_path,
+      "--ipa", File.join(ipa_directory, "PocketSky.ipa"),
+      "--team-id", signing[:team_id],
+      "--version", version,
+      "--build-number", build_number.to_s
+    )
+
+    fresh_api_key = apple_api
+    upload_to_testflight(
+      api_key: fresh_api_key,
+      app_identifier: APP_BUNDLE_ID,
+      ipa: File.join(ipa_directory, "PocketSky.ipa"),
+      skip_waiting_for_build_processing: false
+    )
+    append_summary("### TestFlight upload complete\nVersion #{version}, build #{build_number} (App + WidgetKit).")
+  end
+end

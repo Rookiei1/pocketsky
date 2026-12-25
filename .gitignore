@@ -1,0 +1,16 @@
+PocketSky.xcodeproj/
+build/
+DerivedData/
+.DS_Store
+*.ipa
+*.dSYM.zip
+*.xcarchive
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+.env
+vendor/bundle/
+__pycache__/
+*.pyc
