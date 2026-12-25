@@ -51,17 +51,19 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
 
     private func setupCameraAndLights() {
         let camera = SCNCamera()
-        camera.fieldOfView = 29
+        camera.fieldOfView = 26.5
         camera.zNear = 0.5
-        camera.zFar = 60.0
+        camera.zFar = 70.0
         camera.wantsHDR = true
-        camera.bloomIntensity = 0.45
-        camera.bloomThreshold = 0.85
-        camera.bloomBlurRadius = 6.0
+        camera.wantsExposureAdaptation = false
+        camera.exposureOffset = -0.18
+        camera.bloomIntensity = 0.18
+        camera.bloomThreshold = 1.18
+        camera.bloomBlurRadius = 4.0
 
         let cameraNode = SCNNode()
         cameraNode.camera = camera
-        cameraNode.position = v3(8.5, 7.6, 8.7)
+        cameraNode.position = v3(12.2, 10.6, 12.4)
         cameraNode.look(at: v3(0, 0.55, 0))
         scene.rootNode.addChildNode(cameraNode)
 
@@ -119,16 +121,18 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
     private func setupCloudsAndParticles() {
         // Stylized floating 3D low-poly clouds
         cloudMat.lightingModel = .physicallyBased
-        cloudMat.diffuse.contents = UIColor(red: 0.42, green: 0.47, blue: 0.65, alpha: 1.0)
+        cloudMat.diffuse.contents = UIColor(red: 0.54, green: 0.59, blue: 0.80, alpha: 1.0)
+        cloudMat.emission.contents = UIColor(red: 0.36, green: 0.42, blue: 0.64, alpha: 1.0)
+        cloudMat.emission.intensity = 0.32
         cloudMat.roughness.contents = CGFloat(0.95)
         cloudMat.metalness.contents = CGFloat(0.0)
 
         let seeds: [(Double, Double, Double, Double, Double)] = [
-            (-1.80, 3.15, -1.50, 0.95, 0.16),
-            (1.55, 3.40, -1.20, 1.05, 0.12),
-            (0.25, 3.60, -2.15, 0.80, 0.19),
-            (-1.60, 3.25, 1.35, 0.72, 0.14),
-            (1.75, 3.05, 0.90, 0.78, 0.15)
+            (-2.05, 3.55, -1.65, 0.90, 0.16),
+            (1.75, 3.70, -1.35, 0.98, 0.12),
+            (0.25, 3.90, -2.35, 0.78, 0.19),
+            (-1.85, 3.50, 1.45, 0.68, 0.14),
+            (1.95, 3.35, 1.05, 0.72, 0.15)
         ]
         for (x, y, z, s, sp) in seeds {
             let cg = SCNNode()
@@ -151,35 +155,36 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
         }
         scene.rootNode.addChildNode(cloudRoot)
 
-        // Rain Particle System
-        rainSystem.birthRate = 160
-        rainSystem.particleLifeSpan = 0.9
+        // Delicate crisp Rain Particle System
+        rainSystem.birthRate = 110
+        rainSystem.particleLifeSpan = 0.95
         rainSystem.particleLifeSpanVariation = 0.2
         rainSystem.emitterShape = SCNBox(width: 6.2, height: 0.1, length: 6.2, chamferRadius: 0)
         rainSystem.particleImage = ProceduralTextures.rainStreakTexture()
-        rainSystem.particleSize = 0.18
-        rainSystem.particleColor = UIColor(red: 0.72, green: 0.86, blue: 1.0, alpha: 0.72)
-        rainSystem.particleVelocity = 4.8
-        rainSystem.emittingDirection = v3(0.25, -1.0, 0.0)
-        rainSystem.stretchFactor = 0.06
+        rainSystem.particleSize = 0.042
+        rainSystem.particleColor = UIColor(red: 0.78, green: 0.90, blue: 1.0, alpha: 0.52)
+        rainSystem.particleVelocity = 5.4
+        rainSystem.emittingDirection = v3(0.22, -1.0, 0.0)
+        rainSystem.stretchFactor = 0.045
         rainSystem.blendMode = .additive
-        rainEmitterNode.position = v3(-0.3, 4.1, 0)
+        rainEmitterNode.position = v3(-0.3, 4.3, 0)
         rainEmitterNode.addParticleSystem(rainSystem)
         scene.rootNode.addChildNode(rainEmitterNode)
 
-        // Snow Particle System
+        // Crisp sparkling Snow Particle System
         snowSystem.birthRate = 0
         snowSystem.particleLifeSpan = 4.6
         snowSystem.particleLifeSpanVariation = 1.2
         snowSystem.emitterShape = SCNBox(width: 6.2, height: 0.1, length: 6.2, chamferRadius: 0)
-        snowSystem.particleImage = ProceduralTextures.softParticleDot(color: UIColor(red: 0.95, green: 0.98, blue: 1.0, alpha: 1.0))
-        snowSystem.particleSize = 0.085
-        snowSystem.particleSizeVariation = 0.035
-        snowSystem.particleVelocity = 0.85
+        snowSystem.particleImage = ProceduralTextures.softParticleDot(color: UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1.0))
+        snowSystem.particleSize = 0.032
+        snowSystem.particleSizeVariation = 0.015
+        snowSystem.particleColor = UIColor(white: 1.0, alpha: 0.85)
+        snowSystem.particleVelocity = 0.82
         snowSystem.emittingDirection = v3(0.12, -1.0, 0.06)
         snowSystem.spreadingAngle = 22
-        snowSystem.blendMode = .alpha
-        snowEmitterNode.position = v3(0, 4.1, 0)
+        snowSystem.blendMode = .additive
+        snowEmitterNode.position = v3(0, 4.3, 0)
         snowEmitterNode.addParticleSystem(snowSystem)
         scene.rootNode.addChildNode(snowEmitterNode)
 
@@ -234,13 +239,16 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
         let isGale = env.weather == .gale
         let isSnow = env.weather == .snow
 
-        rainSystem.birthRate = isGale ? 280 : (isRain ? 150 : 0)
+        rainSystem.birthRate = isGale ? 220 : (isRain ? 115 : 0)
         rainSystem.emittingDirection = isGale ? v3(0.65, -1.0, 0.1) : v3(0.18, -1.0, 0.0)
-        rainSystem.particleVelocity = isGale ? 6.8 : 4.6
+        rainSystem.particleVelocity = isGale ? 6.8 : 5.2
 
         snowSystem.birthRate = isSnow ? 95 : 0
-        cloudMat.diffuse.contents = env.cloudRGB.uiColor
-        cloudRoot.opacity = env.weather == .clear ? 0.55 : 0.94
+        let softCloudCol = env.cloudRGB.mixed(with: RGBColor(hex: 0x6A76A8), t: env.nightFactor * 0.45).uiColor
+        cloudMat.diffuse.contents = softCloudCol
+        cloudMat.emission.contents = softCloudCol
+        cloudMat.emission.intensity = CGFloat(0.22 + env.nightFactor * 0.25)
+        cloudRoot.opacity = env.weather == .clear ? 0.55 : 0.92
 
         let starAlpha: CGFloat = env.weather == .clear ? CGFloat(env.nightFactor * 0.85) : (env.weather == .snow ? CGFloat(env.nightFactor * 0.3) : 0.0)
         starsRoot.opacity = starAlpha
@@ -328,7 +336,7 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
         sunLightNode.light?.intensity = CGFloat((1320.0 * (1.0 - env.nightFactor) + 320.0 * env.nightFactor) * clearBoost)
 
         ambientLightNode.light?.color = env.ambientRGB.uiColor
-        ambientLightNode.light?.intensity = CGFloat(580.0 * (1.0 - env.nightFactor) + 240.0 * env.nightFactor)
+        ambientLightNode.light?.intensity = CGFloat(620.0 * (1.0 - env.nightFactor) + 330.0 * env.nightFactor)
 
         // Elastic tilt + subtle floating bob + gyro parallax
         let damp = Float(min(1.0, dt * 7.0))

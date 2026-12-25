@@ -201,30 +201,34 @@ enum ProceduralTextures {
     }
 
     static func softParticleDot(color: UIColor = .white) -> UIImage {
-        let size = CGSize(width: 32, height: 32)
+        let size = CGSize(width: 24, height: 24)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { ctx in
             let cg = ctx.cgContext
-            let colors = [color.cgColor, color.withAlphaComponent(0.0).cgColor] as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 1.0]) {
-                let c = CGPoint(x: 16, y: 16)
-                cg.drawRadialGradient(gradient, startCenter: c, startRadius: 1, endCenter: c, endRadius: 15, options: [])
+            let colors = [
+                color.withAlphaComponent(1.0).cgColor,
+                color.withAlphaComponent(0.92).cgColor,
+                color.withAlphaComponent(0.0).cgColor
+            ] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 0.45, 1.0]) {
+                let c = CGPoint(x: 12, y: 12)
+                cg.drawRadialGradient(gradient, startCenter: c, startRadius: 1, endCenter: c, endRadius: 11, options: [])
             }
         }
     }
 
     static func rainStreakTexture() -> UIImage {
-        let size = CGSize(width: 8, height: 48)
+        let size = CGSize(width: 6, height: 72)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { ctx in
             let cg = ctx.cgContext
             let colors = [
-                UIColor(red: 0.72, green: 0.86, blue: 1.0, alpha: 0.0).cgColor,
-                UIColor(red: 0.78, green: 0.90, blue: 1.0, alpha: 0.78).cgColor,
-                UIColor(red: 0.88, green: 0.95, blue: 1.0, alpha: 0.0).cgColor
+                UIColor(red: 0.78, green: 0.90, blue: 1.0, alpha: 0.0).cgColor,
+                UIColor(red: 0.84, green: 0.94, blue: 1.0, alpha: 0.85).cgColor,
+                UIColor(red: 0.92, green: 0.97, blue: 1.0, alpha: 0.0).cgColor
             ] as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 0.55, 1.0]) {
-                cg.drawLinearGradient(gradient, start: CGPoint(x: 4, y: 0), end: CGPoint(x: 4, y: 48), options: [])
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 0.50, 1.0]) {
+                cg.drawLinearGradient(gradient, start: CGPoint(x: 3, y: 0), end: CGPoint(x: 3, y: 72), options: [])
             }
         }
     }

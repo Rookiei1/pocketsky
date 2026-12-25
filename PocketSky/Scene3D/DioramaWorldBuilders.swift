@@ -465,17 +465,17 @@ final class TokyoDioramaWorld: DioramaWorld {
 
     private func addBounceLights() {
         let configs: [(SCNVector3, UIColor, Double)] = [
-            (v3(-0.2, 2.0, -0.2), UIColor(red: 1.0, green: 0.36, blue: 0.66, alpha: 1.0), 550),
-            (v3(-0.6, 0.8, 0.8), UIColor(red: 1.0, green: 0.67, blue: 0.27, alpha: 1.0), 500),
-            (v3(1.2, 0.9, -0.5), UIColor(red: 0.23, green: 0.84, blue: 1.0, alpha: 1.0), 380)
+            (v3(-0.2, 2.0, -0.2), UIColor(red: 1.0, green: 0.36, blue: 0.66, alpha: 1.0), 170),
+            (v3(-0.6, 0.8, 0.8), UIColor(red: 1.0, green: 0.67, blue: 0.27, alpha: 1.0), 155),
+            (v3(1.2, 0.9, -0.5), UIColor(red: 0.23, green: 0.84, blue: 1.0, alpha: 1.0), 130)
         ]
         for (pos, color, maxInt) in configs {
             let light = SCNLight()
             light.type = .omni
             light.color = color
             light.intensity = CGFloat(maxInt)
-            light.attenuationStartDistance = 0.5
-            light.attenuationEndDistance = 5.5
+            light.attenuationStartDistance = 0.3
+            light.attenuationEndDistance = 4.6
             let node = SCNNode()
             node.light = light
             node.position = pos
@@ -486,17 +486,17 @@ final class TokyoDioramaWorld: DioramaWorld {
 
     func update(dt: Double, elapsed: Double, env: AtmosphereState) {
         let isWet = env.weather == .rain || env.weather == .gale
-        roadMat.roughness.contents = CGFloat(isWet ? 0.14 : 0.62)
-        roadMat.metalness.contents = CGFloat(isWet ? 0.42 : 0.08)
+        roadMat.roughness.contents = CGFloat(isWet ? 0.32 : 0.66)
+        roadMat.metalness.contents = CGFloat(isWet ? 0.16 : 0.06)
 
         if neonPulse > 0 { neonPulse = max(0, neonPulse - dt * 1.6) }
-        let boost = 1.0 + neonPulse * 0.9
+        let boost = 1.0 + neonPulse * 0.75
 
         for item in emissives {
             let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
-            item.material.emission.intensity = CGFloat(v * boost)
+            item.material.emission.intensity = CGFloat(v * 0.75 * boost)
         }
-        let haloOpacity = CGFloat(min(1.0, (0.08 + env.nightFactor * 0.8) * boost))
+        let haloOpacity = CGFloat(min(0.45, (0.05 + env.nightFactor * 0.34) * boost))
         for halo in glowNodes {
             halo.opacity = haloOpacity
         }
@@ -608,17 +608,24 @@ final class ZermattDioramaWorld: DioramaWorld {
         walls.castsShadow = true
         cabin.addChildNode(walls)
 
+        let snowRoofMat = pbrMaterial(
+            color: UIColor(red: 0.95, green: 0.97, blue: 1.0, alpha: 1.0),
+            roughness: 0.65,
+            metalness: 0.0,
+            emission: UIColor(red: 0.72, green: 0.78, blue: 0.94, alpha: 1.0),
+            emissionIntensity: 0.18
+        )
         for side in [-1.0, 1.0] {
-            let panel = SCNNode(geometry: SCNBox(width: 1.72, height: 0.10, length: 0.88, chamferRadius: 0.02))
+            let panel = SCNNode(geometry: SCNBox(width: 1.70, height: 0.08, length: 0.86, chamferRadius: 0.02))
             panel.geometry?.materials = [darkWoodMat]
-            panel.position = v3(0, 1.08, side * 0.36)
+            panel.position = v3(0, 1.04, side * 0.36)
             panel.eulerAngles.x = Float(side * 0.62)
             panel.castsShadow = true
             cabin.addChildNode(panel)
 
-            let roofSnow = SCNNode(geometry: SCNBox(width: 1.76, height: 0.14, length: 0.92, chamferRadius: 0.04))
-            roofSnow.geometry?.materials = [snowMat]
-            roofSnow.position = v3(0, 1.16, side * 0.37)
+            let roofSnow = SCNNode(geometry: SCNBox(width: 1.78, height: 0.14, length: 0.94, chamferRadius: 0.05))
+            roofSnow.geometry?.materials = [snowRoofMat]
+            roofSnow.position = v3(0, 1.15, side * 0.39)
             roofSnow.eulerAngles.x = Float(side * 0.62)
             cabin.addChildNode(roofSnow)
         }
@@ -661,22 +668,22 @@ final class ZermattDioramaWorld: DioramaWorld {
         door.position = v3(-0.02, 0.25, 0.59)
         cabin.addChildNode(door)
 
-        let frontHalo = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.67, blue: 0.24, alpha: 1.0), size: 1.55)
+        let frontHalo = makeGlowBillboard(color: UIColor(red: 1.0, green: 0.67, blue: 0.24, alpha: 1.0), size: 1.15)
         frontHalo.position = v3(0, 0.52, 0.78)
         cabin.addChildNode(frontHalo)
         glowNodes.append(frontHalo)
 
         let hearthLight = SCNLight()
         hearthLight.type = .omni
-        hearthLight.color = UIColor(red: 1.0, green: 0.61, blue: 0.19, alpha: 1.0)
-        hearthLight.intensity = 720
-        hearthLight.attenuationStartDistance = 0.5
-        hearthLight.attenuationEndDistance = 5.5
+        hearthLight.color = UIColor(red: 1.0, green: 0.64, blue: 0.24, alpha: 1.0)
+        hearthLight.intensity = 220
+        hearthLight.attenuationStartDistance = 0.4
+        hearthLight.attenuationEndDistance = 4.6
         let lightNode = SCNNode()
         lightNode.light = hearthLight
         lightNode.position = v3(0.2, 0.65, 1.05)
         cabin.addChildNode(lightNode)
-        pointLights.append(LightBinding(light: hearthLight, maxIntensity: 780))
+        pointLights.append(LightBinding(light: hearthLight, maxIntensity: 240))
 
         // Calculate chimney top in root coordinates
         let angle = -0.35
@@ -761,7 +768,7 @@ final class ZermattDioramaWorld: DioramaWorld {
             item.material.emission.intensity = CGFloat(v * flicker)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(min(1.0, (0.32 + glowFactor * 0.6) * flicker))
+            halo.opacity = CGFloat(min(0.42, (0.16 + glowFactor * 0.24) * flicker))
         }
         for pl in pointLights {
             pl.light.intensity = CGFloat(pl.maxIntensity * glowFactor * flicker)
@@ -826,15 +833,34 @@ final class PeggysCoveDioramaWorld: DioramaWorld {
     }
 
     private func buildWaves() {
-        // Layered stylized low-poly ocean wave crests that undulate smoothly in real-time
-        let crestMat = pbrMaterial(color: UIColor(red: 0.14, green: 0.44, blue: 0.68, alpha: 0.88), roughness: 0.20, metalness: 0.30)
-        for row in 0..<5 {
-            let z = -1.6 + Double(row) * 0.92
-            let wave = SCNNode(geometry: SCNBox(width: 5.2, height: 0.12, length: 0.55, chamferRadius: 0.06))
-            wave.geometry?.materials = [crestMat]
-            wave.position = v3(0, 0.03, z)
-            root.addChildNode(wave)
-            waveRibbons.append((wave, 0.03, Double(row) * 1.15))
+        // Sculpted layered low-poly ocean swells + crisp shoreline seafoam
+        let deepWaveMat = pbrMaterial(color: UIColor(red: 0.10, green: 0.35, blue: 0.58, alpha: 0.92), roughness: 0.34, metalness: 0.18)
+        let foamMat = pbrMaterial(color: UIColor(red: 0.76, green: 0.89, blue: 0.98, alpha: 0.68), roughness: 0.55, metalness: 0.05)
+        let swells: [(Double, Double, Double, Double, Double)] = [
+            (0.95, 0.05, 0.25, 2.2, 1.35),
+            (1.35, 0.06, 1.45, 2.1, 1.25),
+            (-0.20, 0.05, 1.70, 2.3, 1.15),
+            (1.55, 0.05, -0.95, 1.8, 1.30)
+        ]
+        for (idx, (x, y, z, sx, sz)) in swells.enumerated() {
+            let geo = SCNSphere(radius: 0.72)
+            geo.segmentCount = 12
+            geo.materials = [deepWaveMat]
+            let swell = SCNNode(geometry: geo)
+            swell.position = v3(x, y, z)
+            swell.scale = v3(sx, 0.14, sz)
+            root.addChildNode(swell)
+            waveRibbons.append((swell, y, Double(idx) * 1.4))
+        }
+        // Subtle foam crests around coastal headland rocks
+        for (idx, (fx, fz)) in [(0.15, 0.15), (-0.45, 0.85), (0.85, -0.85), (-0.95, 1.45)].enumerated() {
+            let ring = SCNTorus(ringRadius: 0.42, pipeRadius: 0.032)
+            ring.materials = [foamMat]
+            let fNode = SCNNode(geometry: ring)
+            fNode.position = v3(fx, 0.04, fz)
+            fNode.scale = v3(1.2, 0.4, 0.9)
+            root.addChildNode(fNode)
+            waveRibbons.append((fNode, 0.04, Double(idx) * 1.8 + 0.5))
         }
     }
 
@@ -939,14 +965,14 @@ final class PeggysCoveDioramaWorld: DioramaWorld {
         let light = SCNLight()
         light.type = .omni
         light.color = UIColor(red: 1.0, green: 0.94, blue: 0.70, alpha: 1.0)
-        light.intensity = 700
-        light.attenuationStartDistance = 0.6
-        light.attenuationEndDistance = 7.5
+        light.intensity = 220
+        light.attenuationStartDistance = 0.5
+        light.attenuationEndDistance = 6.0
         let lNode = SCNNode()
         lNode.light = light
         lNode.position = v3(0, 2.0, 0)
         lh.addChildNode(lNode)
-        pointLights.append(LightBinding(light: light, maxIntensity: 750))
+        pointLights.append(LightBinding(light: light, maxIntensity: 240))
 
         root.addChildNode(lh)
     }
@@ -1024,7 +1050,7 @@ final class PeggysCoveDioramaWorld: DioramaWorld {
             pl.light.intensity = CGFloat(pl.maxIntensity * max(0.45, env.nightFactor) * boost)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(min(1.0, (0.35 + env.nightFactor * 0.65) * boost))
+            halo.opacity = CGFloat(min(0.45, (0.18 + env.nightFactor * 0.26) * boost))
         }
     }
 
@@ -1151,14 +1177,14 @@ final class KyotoDioramaWorld: DioramaWorld {
         let light = SCNLight()
         light.type = .omni
         light.color = UIColor(red: 1.0, green: 0.73, blue: 0.37, alpha: 1.0)
-        light.intensity = 620
+        light.intensity = 180
         light.attenuationStartDistance = 0.5
-        light.attenuationEndDistance = 5.0
+        light.attenuationEndDistance = 4.6
         let lNode = SCNNode()
         lNode.light = light
         lNode.position = v3(0.2, 0.7, 0.85)
         pav.addChildNode(lNode)
-        pointLights.append(LightBinding(light: light, maxIntensity: 660))
+        pointLights.append(LightBinding(light: light, maxIntensity: 200))
 
         root.addChildNode(pav)
     }
@@ -1329,10 +1355,10 @@ final class KyotoDioramaWorld: DioramaWorld {
 
         for item in emissives {
             let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
-            item.material.emission.intensity = CGFloat(v)
+            item.material.emission.intensity = CGFloat(v * 0.72)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(0.12 + env.nightFactor * 0.78)
+            halo.opacity = CGFloat(0.08 + env.nightFactor * 0.30)
         }
         for pl in pointLights {
             pl.light.intensity = CGFloat(pl.maxIntensity * env.nightFactor)
@@ -1428,13 +1454,13 @@ final class LondonDioramaWorld: DioramaWorld {
         let clockLight = SCNLight()
         clockLight.type = .omni
         clockLight.color = UIColor(red: 1.0, green: 0.84, blue: 0.44, alpha: 1.0)
-        clockLight.intensity = 620
-        clockLight.attenuationEndDistance = 6.0
+        clockLight.intensity = 190
+        clockLight.attenuationEndDistance = 5.2
         let lNode = SCNNode()
         lNode.light = clockLight
         lNode.position = v3(0.6, 2.5, 0.6)
         tower.addChildNode(lNode)
-        pointLights.append(LightBinding(light: clockLight, maxIntensity: 680))
+        pointLights.append(LightBinding(light: clockLight, maxIntensity: 210))
 
         root.addChildNode(tower)
     }
@@ -1570,18 +1596,18 @@ final class LondonDioramaWorld: DioramaWorld {
 
     func update(dt: Double, elapsed: Double, env: AtmosphereState) {
         let isWet = env.weather == .rain || env.weather == .gale
-        roadMat.roughness.contents = CGFloat(isWet ? 0.14 : 0.56)
-        roadMat.metalness.contents = CGFloat(isWet ? 0.40 : 0.10)
+        roadMat.roughness.contents = CGFloat(isWet ? 0.34 : 0.64)
+        roadMat.metalness.contents = CGFloat(isWet ? 0.16 : 0.08)
 
         if chimePulse > 0 { chimePulse = max(0, chimePulse - dt * 1.4) }
-        let boost = 1.0 + chimePulse * 1.0
+        let boost = 1.0 + chimePulse * 0.85
 
         for item in emissives {
             let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
-            item.material.emission.intensity = CGFloat(v * boost)
+            item.material.emission.intensity = CGFloat(v * 0.72 * boost)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(min(1.0, (0.14 + env.nightFactor * 0.80) * boost))
+            halo.opacity = CGFloat(min(0.42, (0.08 + env.nightFactor * 0.32) * boost))
         }
         for pl in pointLights {
             pl.light.intensity = CGFloat(pl.maxIntensity * max(0.35, env.nightFactor) * boost)
@@ -1718,13 +1744,13 @@ final class ArabiaDioramaWorld: DioramaWorld {
         let spireLight = SCNLight()
         spireLight.type = .omni
         spireLight.color = UIColor(red: 0.45, green: 0.92, blue: 0.98, alpha: 1.0)
-        spireLight.intensity = 520
-        spireLight.attenuationEndDistance = 6.5
+        spireLight.intensity = 175
+        spireLight.attenuationEndDistance = 5.2
         let lNode = SCNNode()
         lNode.light = spireLight
         lNode.position = v3(0, 2.75, 0.4)
         tower.addChildNode(lNode)
-        pointLights.append(LightBinding(light: spireLight, maxIntensity: 620))
+        pointLights.append(LightBinding(light: spireLight, maxIntensity: 205))
 
         root.addChildNode(tower)
     }
@@ -1775,40 +1801,47 @@ final class ArabiaDioramaWorld: DioramaWorld {
         let warmLight = SCNLight()
         warmLight.type = .omni
         warmLight.color = UIColor(red: 1.0, green: 0.70, blue: 0.26, alpha: 1.0)
-        warmLight.intensity = 650
-        warmLight.attenuationEndDistance = 5.5
+        warmLight.intensity = 185
+        warmLight.attenuationEndDistance = 4.5
         let lNode = SCNNode()
         lNode.light = warmLight
         lNode.position = v3(0.95, 0.55, 0.2)
         pav.addChildNode(lNode)
-        pointLights.append(LightBinding(light: warmLight, maxIntensity: 720))
+        pointLights.append(LightBinding(light: warmLight, maxIntensity: 210))
 
         root.addChildNode(pav)
     }
 
     private func buildOasisAndPalms() {
-        // Turquoise Desert Oasis Pool
-        let poolGeo = SCNCylinder(radius: 1.18, height: 0.06)
+        // Turquoise Desert Oasis Pool with Sandstone Rim
+        let poolRim = SCNNode(geometry: SCNTorus(ringRadius: 1.18, pipeRadius: 0.085))
+        poolRim.geometry?.materials = [pbrMaterial(color: UIColor(red: 0.84, green: 0.72, blue: 0.54, alpha: 1.0), roughness: 0.85)]
+        poolRim.position = v3(1.15, 0.05, 0.95)
+        poolRim.scale = v3(1.12, 0.65, 0.85)
+        root.addChildNode(poolRim)
+
+        let poolGeo = SCNCylinder(radius: 1.15, height: 0.06)
         poolGeo.radialSegmentCount = 24
-        poolGeo.materials = [pbrMaterial(color: UIColor(red: 0.14, green: 0.72, blue: 0.76, alpha: 0.92), roughness: 0.12, metalness: 0.25)]
+        poolGeo.materials = [pbrMaterial(color: UIColor(red: 0.14, green: 0.72, blue: 0.76, alpha: 0.94), roughness: 0.22, metalness: 0.18)]
         oasisPool = SCNNode(geometry: poolGeo)
         oasisPool.position = v3(1.15, 0.03, 0.95)
         oasisPool.scale = v3(1.12, 1.0, 0.85)
         root.addChildNode(oasisPool)
 
-        // Sculpted Date Palm Trees!
+        // Sculpted Date Palm Trees with Graceful Arched Two-Segment Fronds!
         let trunkMat = pbrMaterial(color: UIColor(red: 0.48, green: 0.33, blue: 0.20, alpha: 1.0), roughness: 0.9)
-        let frondMat = pbrMaterial(color: UIColor(red: 0.22, green: 0.55, blue: 0.30, alpha: 1.0), roughness: 0.78)
+        let frondMat = pbrMaterial(color: UIColor(red: 0.24, green: 0.58, blue: 0.32, alpha: 1.0), roughness: 0.76)
+        let dateMat = pbrMaterial(color: UIColor(red: 0.84, green: 0.56, blue: 0.18, alpha: 1.0), roughness: 0.65)
 
         let palmSpecs: [(Double, Double, Double, Float)] = [
-            (1.65, -0.35, 1.08, 0.18),
-            (0.45, 1.85, 0.88, -0.15),
-            (1.95, 1.65, 0.92, 0.12)
+            (1.65, -0.35, 1.05, 0.16),
+            (0.45, 1.85, 0.86, -0.14),
+            (1.95, 1.65, 0.90, 0.12)
         ]
         for (px, pz, sc, lean) in palmSpecs {
             let pg = SCNNode()
             pg.position = v3(px, 0, pz)
-            let trunk = SCNNode(geometry: SCNCylinder(radius: CGFloat(0.065 * sc), height: CGFloat(1.15 * sc)))
+            let trunk = SCNNode(geometry: SCNCone(topRadius: CGFloat(0.048 * sc), bottomRadius: CGFloat(0.082 * sc), height: CGFloat(1.15 * sc)))
             trunk.geometry?.materials = [trunkMat]
             trunk.position = v3(0, 0.56 * sc, 0)
             trunk.eulerAngles.z = lean
@@ -1816,15 +1849,31 @@ final class ArabiaDioramaWorld: DioramaWorld {
             pg.addChildNode(trunk)
 
             let crown = SCNNode()
-            crown.position = v3(Double(-sin(lean)) * 0.55 * sc, 1.12 * sc, 0)
-            for i in 0..<6 {
-                let ang = Double(i) * (.pi / 3.0)
-                let frond = SCNNode(geometry: SCNBox(width: CGFloat(0.58 * sc), height: CGFloat(0.045 * sc), length: CGFloat(0.16 * sc), chamferRadius: 0.02))
-                frond.geometry?.materials = [frondMat]
-                frond.position = v3(cos(ang) * 0.28 * sc, -0.04 * sc, sin(ang) * 0.28 * sc)
-                frond.eulerAngles.y = Float(-ang)
-                frond.eulerAngles.z = -0.35
-                crown.addChildNode(frond)
+            crown.position = v3(Double(-sin(lean)) * 0.54 * sc, 1.12 * sc, 0)
+            let dates = SCNNode(geometry: SCNSphere(radius: CGFloat(0.085 * sc)))
+            dates.geometry?.materials = [dateMat]
+            dates.position = v3(0, -0.06 * sc, 0)
+            crown.addChildNode(dates)
+
+            for i in 0..<7 {
+                let ang = Double(i) * (.pi * 2.0 / 7.0)
+                let branch = SCNNode()
+                branch.eulerAngles.y = Float(-ang)
+                // Inner rising leaf segment
+                let seg1 = SCNNode(geometry: SCNCone(topRadius: CGFloat(0.06 * sc), bottomRadius: CGFloat(0.095 * sc), height: CGFloat(0.36 * sc)))
+                seg1.geometry?.materials = [frondMat]
+                seg1.scale = v3(1.0, 1.0, 0.25)
+                seg1.eulerAngles.z = -1.15
+                seg1.position = v3(0.16 * sc, 0.06 * sc, 0)
+                branch.addChildNode(seg1)
+                // Outer drooping leaf tip
+                let seg2 = SCNNode(geometry: SCNCone(topRadius: 0.005, bottomRadius: CGFloat(0.075 * sc), height: CGFloat(0.42 * sc)))
+                seg2.geometry?.materials = [frondMat]
+                seg2.scale = v3(1.0, 1.0, 0.22)
+                seg2.eulerAngles.z = -2.18
+                seg2.position = v3(0.44 * sc, -0.02 * sc, 0)
+                branch.addChildNode(seg2)
+                crown.addChildNode(branch)
             }
             pg.addChildNode(crown)
             root.addChildNode(pg)
@@ -1841,7 +1890,7 @@ final class ArabiaDioramaWorld: DioramaWorld {
             item.material.emission.intensity = CGFloat(v * boost)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(min(1.0, (0.22 + env.nightFactor * 0.75) * boost))
+            halo.opacity = CGFloat(min(0.40, (0.12 + env.nightFactor * 0.26) * boost))
         }
         for pl in pointLights {
             pl.light.intensity = CGFloat(pl.maxIntensity * max(0.32, env.nightFactor) * boost)
@@ -1950,13 +1999,13 @@ final class NewYorkDioramaWorld: DioramaWorld {
         let spireLight = SCNLight()
         spireLight.type = .omni
         spireLight.color = UIColor(red: 1.0, green: 0.83, blue: 0.46, alpha: 1.0)
-        spireLight.intensity = 620
-        spireLight.attenuationEndDistance = 6.5
+        spireLight.intensity = 185
+        spireLight.attenuationEndDistance = 5.2
         let lNode = SCNNode()
         lNode.light = spireLight
         lNode.position = v3(0.4, 2.8, 0.4)
         tower.addChildNode(lNode)
-        pointLights.append(LightBinding(light: spireLight, maxIntensity: 680))
+        pointLights.append(LightBinding(light: spireLight, maxIntensity: 210))
 
         root.addChildNode(tower)
     }
@@ -2069,18 +2118,18 @@ final class NewYorkDioramaWorld: DioramaWorld {
 
     func update(dt: Double, elapsed: Double, env: AtmosphereState) {
         let isWet = env.weather == .rain || env.weather == .gale
-        roadMat.roughness.contents = CGFloat(isWet ? 0.14 : 0.56)
-        roadMat.metalness.contents = CGFloat(isWet ? 0.42 : 0.12)
+        roadMat.roughness.contents = CGFloat(isWet ? 0.34 : 0.64)
+        roadMat.metalness.contents = CGFloat(isWet ? 0.16 : 0.08)
 
         if marqueePulse > 0 { marqueePulse = max(0, marqueePulse - dt * 1.4) }
-        let boost = 1.0 + marqueePulse * 1.0
+        let boost = 1.0 + marqueePulse * 0.85
 
         for item in emissives {
             let v = item.minIntensity + (item.maxIntensity - item.minIntensity) * env.nightFactor
-            item.material.emission.intensity = CGFloat(v * boost)
+            item.material.emission.intensity = CGFloat(v * 0.74 * boost)
         }
         for halo in glowNodes {
-            halo.opacity = CGFloat(min(1.0, (0.14 + env.nightFactor * 0.82) * boost))
+            halo.opacity = CGFloat(min(0.40, (0.08 + env.nightFactor * 0.30) * boost))
         }
         for pl in pointLights {
             pl.light.intensity = CGFloat(pl.maxIntensity * max(0.32, env.nightFactor) * boost)
