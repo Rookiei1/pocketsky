@@ -79,9 +79,54 @@ jobs:
             }
           grep -E "Executed [0-9]+ tests" build/logs/unit-tests.log | tail -n 1
 
+      - name: Inspect App & WidgetKit extension bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$(find build/DerivedData -path '*Debug-iphonesimulator/PocketSky.app' -type d | head -n 1)"
+          WIDGET="$APP/PlugIns/PocketSkyWidget.appex"
+          echo "=== PocketSky.app/PlugIns ==="
+          ls -la "$APP/PlugIns" || true
+          echo "=== PocketSkyWidget.appex contents ==="
+          ls -la "$WIDGET" || true
+          echo "=== Generated source PocketSkyWidget/Info.plist ==="
+          plutil -p PocketSkyWidget/Info.plist || true
+          echo "=== Built PocketSky.app/Info.plist ==="
+          plutil -p "$APP/Info.plist"
+          echo "=== Built PocketSkyWidget.appex/Info.plist ==="
+          plutil -p "$WIDGET/Info.plist"
+          python3 - "$APP/Info.plist" "$WIDGET/Info.plist" <<'PY'
+          import plistlib, sys
+          app_info = plistlib.loads(open(sys.argv[1], "rb").read())
+          wid_info = plistlib.loads(open(sys.argv[2], "rb").read())
+          print("App:", {k: app_info.get(k) for k in ("CFBundleIdentifier", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleVersion", "MinimumOSVersion", "UIDeviceFamily", "CFBundlePackageType")})
+          print("Widget:", {k: wid_info.get(k) for k in ("CFBundleIdentifier", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleVersion", "MinimumOSVersion", "UIDeviceFamily", "CFBundlePackageType", "NSExtension")})
+          assert wid_info.get("NSExtension", {}).get("NSExtensionPointIdentifier") == "com.apple.widgetkit-extension", f"Bad NSExtension: {wid_info.get('NSExtension')!r}"
+          assert wid_info.get("CFBundlePackageType") == "XPC!", f"Bad CFBundlePackageType: {wid_info.get('CFBundlePackageType')!r}"
+          assert wid_info.get("CFBundleShortVersionString") == app_info.get("CFBundleShortVersionString"), "Short version mismatch"
+          assert wid_info.get("CFBundleVersion") == app_info.get("CFBundleVersion"), "Build version mismatch"
+          assert wid_info.get("MinimumOSVersion") == app_info.get("MinimumOSVersion"), "MinimumOSVersion mismatch"
+          print("Widget Info.plist validation PASSED")
+          PY
+          echo "=== Checking entitlements in built sim bundles ==="
+          codesign -d --entitlements - --xml "$APP" || true
+          codesign -d --entitlements - --xml "$WIDGET" || true
+
       - name: Capture 4-world screenshots
         shell: bash
         run: bash ci/capture_screenshots.sh
+
+      - name: Check WidgetKit registration in simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE_UDID="$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for vs in d["devices"].values() for x in vs if x.get("state")=="Booted"))')"
+          echo "Booted simulator: $DEVICE_UDID"
+          echo "=== pluginkit (all pocketsky) ==="
+          xcrun simctl spawn "$DEVICE_UDID" pluginkit -m -v -i com.rookiei1.pocketsky.widget || true
+          xcrun simctl spawn "$DEVICE_UDID" pluginkit -m -A -D -p com.apple.widgetkit-extension | grep -i -C 2 pocketsky || true
+          echo "=== lsregister / app container ==="
+          xcrun simctl get_app_container "$DEVICE_UDID" com.rookiei1.pocketsky || true
 
       - name: Upload screenshots
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

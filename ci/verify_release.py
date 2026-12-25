@@ -41,7 +41,7 @@ def read_signed_entitlements(bundle):
     return entitlements
 
 
-def verify_bundle(bundle, bundle_id, package_type, team_id, version, build_number, require_weatherkit, label):
+def verify_bundle(bundle, bundle_id, package_type, team_id, version, build_number, require_weatherkit, label, require_widget_extension=False, expected_min_os=None):
     info = plistlib.loads((bundle / "Info.plist").read_bytes())
     expected = {
         "CFBundleIdentifier": bundle_id,
@@ -53,6 +53,18 @@ def verify_bundle(bundle, bundle_id, package_type, team_id, version, build_numbe
     for key, value in expected.items():
         require(info.get(key) == value, f"{label}: {key} must be {value!r}; got {info.get(key)!r}")
     require("iPhoneOS" in info.get("CFBundleSupportedPlatforms", []), f"{label}: iPhoneOS platform is missing")
+    require(bool(info.get("CFBundleDisplayName")), f"{label}: CFBundleDisplayName must be non-empty")
+    require(1 in info.get("UIDeviceFamily", []), f"{label}: UIDeviceFamily must include iPhone (1); got {info.get('UIDeviceFamily')!r}")
+    if expected_min_os is not None:
+        require(info.get("MinimumOSVersion") == expected_min_os, f"{label}: MinimumOSVersion must match host {expected_min_os!r}; got {info.get('MinimumOSVersion')!r}")
+    if require_widget_extension:
+        ns_ext = info.get("NSExtension")
+        require(isinstance(ns_ext, dict), f"{label}: NSExtension dictionary is missing from Info.plist")
+        ext_point = ns_ext.get("NSExtensionPointIdentifier")
+        require(
+            ext_point == "com.apple.widgetkit-extension",
+            f"{label}: NSExtensionPointIdentifier must be 'com.apple.widgetkit-extension'; got {ext_point!r}",
+        )
     executable = info.get("CFBundleExecutable", "")
     require(executable and Path(executable).name == executable and (bundle / executable).is_file(), f"{label}: executable is missing")
 
@@ -89,15 +101,27 @@ def verify_bundle(bundle, bundle_id, package_type, team_id, version, build_numbe
         digest = hashlib.sha256(leaf.read_bytes()).digest()
         allowed = {hashlib.sha256(cert).digest() for cert in profile.get("DeveloperCertificates", [])}
         require(digest in allowed, f"{label}: signing certificate is not included in the provisioning profile")
+    return info
 
 
 def verify_app(app, team_id, version, build_number, label):
-    verify_bundle(app, APP_BUNDLE_ID, "APPL", team_id, version, build_number, True, f"{label} App")
+    app_info = verify_bundle(app, APP_BUNDLE_ID, "APPL", team_id, version, build_number, True, f"{label} App")
     command("/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app))
     plugins = list((app / "PlugIns").glob("*.appex")) if (app / "PlugIns").is_dir() else []
     require(len(plugins) == 1, f"{label}: expected exactly 1 embedded WidgetKit appex in PlugIns/, found {len(plugins)}")
-    verify_bundle(plugins[0], WIDGET_BUNDLE_ID, "XPC!", team_id, version, build_number, False, f"{label} Widget")
-    print(f"{label}: App + WidgetKit signatures, entitlements, Team and {version} ({build_number}) passed.")
+    verify_bundle(
+        plugins[0],
+        WIDGET_BUNDLE_ID,
+        "XPC!",
+        team_id,
+        version,
+        build_number,
+        False,
+        f"{label} Widget",
+        require_widget_extension=True,
+        expected_min_os=app_info.get("MinimumOSVersion"),
+    )
+    print(f"{label}: App + WidgetKit signatures, NSExtension, entitlements, Team and {version} ({build_number}) passed.")
 
 
 def verify(archive, ipa, team_id, version, build_number):
