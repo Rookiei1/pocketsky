@@ -4,6 +4,22 @@ import SwiftUI
 import UIKit
 #endif
 
+// MARK: - Localization Helper (9 Mandatory Native Languages)
+
+public enum L10n {
+    public static let supportedLocales: [String] = [
+        "en", "zh-Hans", "zh-Hant", "ja", "ko", "ar", "es", "fr", "de"
+    ]
+
+    public static func string(_ key: String) -> String {
+        Bundle.main.localizedString(forKey: key, value: key, table: nil)
+    }
+
+    public static func format(_ key: String, _ args: CVarArg...) -> String {
+        String(format: string(key), locale: Locale.current, arguments: args)
+    }
+}
+
 // MARK: - Core Domain Types (7 Global 3D Diorama Worlds)
 
 public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -17,7 +33,7 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
 
     public var id: String { rawValue }
 
-    public var displayName: String {
+    public var englishName: String {
         switch self {
         case .tokyo: return "Tokyo"
         case .london: return "London"
@@ -29,19 +45,23 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
         }
     }
 
+    public var displayName: String {
+        L10n.string(englishName)
+    }
+
     public var themeSubtitle: String {
         switch self {
-        case .tokyo: return "Neon Rain Crossing"
-        case .london: return "Big Ben & Thames"
-        case .arabia: return "Arabian Oasis & Spire"
-        case .newYork: return "Midtown Art Deco"
-        case .zermatt: return "Alpine Snow Chalet"
-        case .peggysCove: return "Storm Lighthouse"
-        case .kyoto: return "Sakura Koi Shrine"
+        case .tokyo: return L10n.string("Neon Rain Crossing")
+        case .london: return L10n.string("Big Ben & Thames")
+        case .arabia: return L10n.string("Arabian Oasis & Spire")
+        case .newYork: return L10n.string("Midtown Art Deco")
+        case .zermatt: return L10n.string("Alpine Snow Chalet")
+        case .peggysCove: return L10n.string("Storm Lighthouse")
+        case .kyoto: return L10n.string("Sakura Koi Shrine")
         }
     }
 
-    public var country: String {
+    public var englishCountry: String {
         switch self {
         case .tokyo: return "Japan"
         case .london: return "United Kingdom"
@@ -51,6 +71,10 @@ public enum DioramaWorldID: String, CaseIterable, Codable, Identifiable, Sendabl
         case .peggysCove: return "Canada"
         case .kyoto: return "Japan"
         }
+    }
+
+    public var country: String {
+        L10n.string(englishCountry)
     }
 
     public var latitude: Double {
@@ -111,9 +135,9 @@ public enum WeatherFeedMode: String, CaseIterable, Codable, Identifiable, Sendab
 
     public var shortTitle: String {
         switch self {
-        case .localWeather: return "My Weather"
-        case .cityLive: return "City Live"
-        case .sandbox: return "Sandbox"
+        case .localWeather: return L10n.string("My Weather")
+        case .cityLive: return L10n.string("City Live")
+        case .sandbox: return L10n.string("Sandbox")
         }
     }
 }
@@ -127,6 +151,10 @@ public struct CityPreset: Codable, Hashable, Identifiable, Sendable {
     public let longitude: Double
     public let timeZoneIdentifier: String
     public let recommendedWorld: DioramaWorldID
+
+    public var localizedName: String { L10n.string(name) }
+    public var localizedCountry: String { L10n.string(country) }
+    public var localizedRegionTag: String { L10n.string(regionTag) }
 
     public init(
         id: String,
@@ -192,10 +220,10 @@ public enum WeatherKind: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .clear: return "Clear"
-        case .rain: return "Rain"
-        case .snow: return "Snow"
-        case .gale: return "Gale"
+        case .clear: return L10n.string("Clear")
+        case .rain: return L10n.string("Rain")
+        case .snow: return L10n.string("Snow")
+        case .gale: return L10n.string("Gale")
         }
     }
 
@@ -218,10 +246,10 @@ public enum WeatherKind: String, CaseIterable, Codable, Identifiable, Sendable {
     public func shortLabel(hour: Double) -> String {
         let isNight = hour < 6.0 || hour >= 19.5
         switch self {
-        case .clear: return isNight ? "Clear Night" : "Clear Sky"
-        case .rain: return isNight ? "Neon Rain" : "Light Rain"
-        case .snow: return "Snowfall"
-        case .gale: return "Coastal Gale"
+        case .clear: return L10n.string(isNight ? "Clear Night" : "Clear Sky")
+        case .rain: return L10n.string(isNight ? "Neon Rain" : "Light Rain")
+        case .snow: return L10n.string("Snowfall")
+        case .gale: return L10n.string("Coastal Gale")
         }
     }
 }
@@ -233,9 +261,9 @@ public enum WeatherDataSource: String, Codable, Sendable {
 
     public var badgeLabel: String {
         switch self {
-        case .appleWeatherKit: return "Apple Weather"
-        case .openMeteo: return "Live Weather"
-        case .preview: return "Showcase Mode"
+        case .appleWeatherKit: return L10n.string("Apple Weather")
+        case .openMeteo: return L10n.string("Live Weather")
+        case .preview: return L10n.string("Showcase Mode")
         }
     }
 }
@@ -302,6 +330,17 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
     public var updatedAt: Date
     public var drivenByLocalCity: String?
 
+    public var localizedCityName: String {
+        L10n.string(cityName)
+    }
+
+    public var localizedPoeticCaption: String {
+        if let localCity = drivenByLocalCity {
+            return L10n.format("%1$@ weather · %2$@", L10n.string(localCity), WorldCatalog.poeticCaption(for: worldID, weather: weather))
+        }
+        return L10n.string(poeticCaption)
+    }
+
     public init(
         worldID: DioramaWorldID,
         cityName: String,
@@ -342,7 +381,7 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
 // MARK: - Catalog & Formatting Helpers
 
 public enum WorldCatalog {
-    public static func poeticCaption(for world: DioramaWorldID, weather: WeatherKind) -> String {
+    public static func poeticCaptionKey(for world: DioramaWorldID, weather: WeatherKind) -> String {
         switch (world, weather) {
         case (.tokyo, .clear): return "Crisp skyline, glowing streets"
         case (.tokyo, .rain): return "Easing off before dawn"
@@ -381,6 +420,27 @@ public enum WorldCatalog {
         }
     }
 
+    public static func poeticCaption(for world: DioramaWorldID, weather: WeatherKind) -> String {
+        L10n.string(poeticCaptionKey(for: world, weather: weather))
+    }
+
+    public static func localizedWeekdayFull(_ englishWeekday: String) -> String {
+        L10n.string(englishWeekday)
+    }
+
+    public static func localizedWeekdayShort(forFull englishWeekday: String, fallback: String) -> String {
+        switch englishWeekday {
+        case "Monday": return L10n.string("weekday.short.mon")
+        case "Tuesday": return L10n.string("weekday.short.tue")
+        case "Wednesday": return L10n.string("weekday.short.wed")
+        case "Thursday": return L10n.string("weekday.short.thu")
+        case "Friday": return L10n.string("weekday.short.fri")
+        case "Saturday": return L10n.string("weekday.short.sat")
+        case "Sunday": return L10n.string("weekday.short.sun")
+        default: return fallback
+        }
+    }
+
     public static func defaultSnapshot(for world: DioramaWorldID) -> WorldWeatherSnapshot {
         switch world {
         case .tokyo:
@@ -394,7 +454,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 35,
                 snowDepthCm: 0,
                 localHour: 2.5,
-                poeticCaption: poeticCaption(for: .tokyo, weather: .rain),
+                poeticCaption: poeticCaptionKey(for: .tokyo, weather: .rain),
                 hourly: syntheticHourly(baseTemp: 10, baseWeather: .rain, baseWind: 18),
                 daily: defaultWeekly(baseTemp: 12, weather: .rain),
                 source: .preview
@@ -410,7 +470,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 245,
                 snowDepthCm: 0,
                 localHour: 18.4,
-                poeticCaption: poeticCaption(for: .london, weather: .rain),
+                poeticCaption: poeticCaptionKey(for: .london, weather: .rain),
                 hourly: syntheticHourly(baseTemp: 9, baseWeather: .rain, baseWind: 24),
                 daily: defaultWeekly(baseTemp: 10, weather: .rain),
                 source: .preview
@@ -426,7 +486,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 115,
                 snowDepthCm: 0,
                 localHour: 17.8,
-                poeticCaption: poeticCaption(for: .arabia, weather: .clear),
+                poeticCaption: poeticCaptionKey(for: .arabia, weather: .clear),
                 hourly: syntheticHourly(baseTemp: 27, baseWeather: .clear, baseWind: 15),
                 daily: defaultWeekly(baseTemp: 29, weather: .clear),
                 source: .preview
@@ -442,7 +502,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 295,
                 snowDepthCm: 0,
                 localHour: 20.5,
-                poeticCaption: poeticCaption(for: .newYork, weather: .clear),
+                poeticCaption: poeticCaptionKey(for: .newYork, weather: .clear),
                 hourly: syntheticHourly(baseTemp: 7, baseWeather: .clear, baseWind: 19),
                 daily: defaultWeekly(baseTemp: 8, weather: .clear),
                 source: .preview
@@ -482,7 +542,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 42,
                 snowDepthCm: 0,
                 localHour: 21.0,
-                poeticCaption: poeticCaption(for: .peggysCove, weather: .gale),
+                poeticCaption: poeticCaptionKey(for: .peggysCove, weather: .gale),
                 hourly: [
                     HourlyPoint(hour: 15, temperatureC: 8, weather: .rain, windKmh: 48),
                     HourlyPoint(hour: 18, temperatureC: 7, weather: .gale, windKmh: 64),
@@ -503,7 +563,7 @@ public enum WorldCatalog {
                 windDirectionDeg: 140,
                 snowDepthCm: 0,
                 localHour: 17.2,
-                poeticCaption: poeticCaption(for: .kyoto, weather: .clear),
+                poeticCaption: poeticCaptionKey(for: .kyoto, weather: .clear),
                 hourly: syntheticHourly(baseTemp: 18, baseWeather: .clear, baseWind: 11),
                 daily: defaultWeekly(baseTemp: 19, weather: .clear),
                 source: .preview
@@ -545,6 +605,30 @@ public enum WorldCatalog {
         let ampm = hh >= 12 ? "PM" : "AM"
         let h12 = hh % 12 == 0 ? 12 : hh % 12
         return String(format: "%d:%02d %@", h12, mm, ampm)
+    }
+
+    public static func formatHourLocalized(_ hour: Double, locale: Locale = .current) -> String {
+        if locale.language.languageCode?.identifier == "en" {
+            return formatHour12(hour)
+        }
+        let wrapped = hour.truncatingRemainder(dividingBy: 24.0)
+        let positive = wrapped < 0 ? wrapped + 24.0 : wrapped
+        let totalMinutes = Int((positive * 60.0).rounded()) % (24 * 60)
+        let hh = totalMinutes / 60
+        let mm = totalMinutes % 60
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let comps = DateComponents(year: 2026, month: 1, day: 1, hour: hh, minute: mm)
+        guard let date = cal.date(from: comps) else {
+            return formatHour12(hour)
+        }
+        let fmt = DateFormatter()
+        fmt.calendar = cal
+        fmt.timeZone = cal.timeZone
+        fmt.locale = locale
+        fmt.dateStyle = .none
+        fmt.timeStyle = .short
+        return fmt.string(from: date)
     }
 
     public static func temperatureForHour(baseTemp: Int, hour: Double, hourly: [HourlyPoint]) -> Int {

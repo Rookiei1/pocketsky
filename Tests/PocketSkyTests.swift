@@ -86,4 +86,21 @@ final class PocketSkyTests: XCTestCase {
         XCTAssertEqual(WeatherRepository.mapWmoCode(73, windKmh: 12), .snow)
         XCTAssertEqual(WeatherRepository.mapWmoCode(0, windKmh: 62), .gale)
     }
+
+    func testAllNineLocalizationsConfigured() {
+        let required: Set<String> = ["en", "zh-Hans", "zh-Hant", "ja", "ko", "ar", "es", "fr", "de"]
+        XCTAssertEqual(Set(L10n.supportedLocales), required)
+
+        let plistLocalizations = Bundle.main.infoDictionary?["CFBundleLocalizations"] as? [String] ?? []
+        XCTAssertTrue(
+            required.isSubset(of: Set(plistLocalizations)),
+            "Missing CFBundleLocalizations: \(required.subtracting(plistLocalizations))"
+        )
+
+        let bundleLocalizations = Set(Bundle.main.localizations)
+        XCTAssertTrue(
+            required.isSubset(of: bundleLocalizations),
+            "Missing compiled bundle localizations: \(required.subtracting(bundleLocalizations))"
+        )
+    }
 }

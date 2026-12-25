@@ -91,7 +91,7 @@ struct PocketSkyWidgetEntryView: View {
             )
             VStack(alignment: .leading) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(entry.snapshot.cityName)
+                    Text(entry.snapshot.localizedCityName)
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -128,11 +128,11 @@ struct PocketSkyWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.snapshot.cityName)
+                        Text(entry.snapshot.localizedCityName)
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text(entry.snapshot.poeticCaption)
+                        Text(entry.snapshot.localizedPoeticCaption)
                             .font(.system(size: 10.5))
                             .foregroundStyle(Color.white.opacity(0.72))
                             .lineLimit(1)
@@ -151,7 +151,7 @@ struct PocketSkyWidgetEntryView: View {
                             hourly: entry.snapshot.hourly
                         )
                         VStack(spacing: 2) {
-                            Text(offset == 0 ? "Now" : "+\(offset)h")
+                            Text(offset == 0 ? L10n.string("Now") : L10n.format("+%lldh", offset))
                                 .font(.system(size: 9.5))
                                 .foregroundStyle(Color.white.opacity(0.6))
                             Text("\(hTemp)°")
@@ -171,7 +171,7 @@ struct PocketSkyWidgetEntryView: View {
                         .foregroundStyle(Color.white.opacity(0.5))
                     Spacer()
                     Button(intent: CycleWorldIntent()) {
-                        Label("Next World", systemImage: "arrow.triangle.2.circlepath")
+                        Label(L10n.string("Next World"), systemImage: "arrow.triangle.2.circlepath")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
@@ -202,10 +202,10 @@ struct PocketSkyWidgetEntryView: View {
             Image(systemName: entry.snapshot.weather.sfSymbol(isNight: env.nightFactor > 0.55))
                 .font(.system(size: 20, weight: .semibold))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(entry.snapshot.cityName) · \(entry.snapshot.temperatureC)°")
+                Text("\(entry.snapshot.localizedCityName) · \(entry.snapshot.temperatureC)°")
                     .font(.headline)
                     .lineLimit(1)
-                Text(entry.snapshot.poeticCaption)
+                Text(entry.snapshot.localizedPoeticCaption)
                     .font(.caption)
                     .lineLimit(1)
             }

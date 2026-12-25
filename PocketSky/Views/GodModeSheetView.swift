@@ -18,7 +18,7 @@ struct GodModeSheetView: View {
             List {
                 // 1. Weather Mode: My Local Weather on ANY 3D World vs World's Own Weather
                 Section {
-                    Picker("Weather Source", selection: Binding(
+                    Picker(L10n.string("Weather Source"), selection: Binding(
                         get: { viewModel.weatherMode },
                         set: { viewModel.setWeatherMode($0) }
                     )) {
@@ -36,27 +36,27 @@ struct GodModeSheetView: View {
                     } label: {
                         Label(
                             viewModel.homeCity != nil
-                                ? "Refresh My GPS Weather (\(viewModel.homeCity!.name))"
-                                : "Use My Local Weather (GPS)",
+                                ? L10n.format("Refresh My GPS Weather (%@)", viewModel.homeCity!.localizedName)
+                                : L10n.string("Use My Local Weather (GPS)"),
                             systemImage: "location.fill"
                         )
                     }
                     .disabled(viewModel.isSyncingLive)
 
                     HStack {
-                        TextField("Search any city (e.g. Dubai, London, Riyadh)", text: $searchQuery)
+                        TextField(L10n.string("Search any city (e.g. Dubai, London, Riyadh)"), text: $searchQuery)
                             .textInputAutocapitalization(.words)
                             .submitLabel(.search)
                             .onSubmit { performSearch() }
-                        Button("Set") { performSearch() }
+                        Button(L10n.string("Set")) { performSearch() }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
                             .disabled(searchQuery.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSyncingLive)
                     }
                 } header: {
-                    Text("Local Weather Driver")
+                    Text(L10n.string("Local Weather Driver"))
                 } footer: {
-                    Text("In My Weather mode, your own city's real-time Apple Weather drives whichever 3D world you pick.")
+                    Text(L10n.string("In My Weather mode, your own city's real-time Apple Weather drives whichever 3D world you pick."))
                 }
 
                 // 2. Choose Your Favorite 3D Miniature Worlds
@@ -104,12 +104,12 @@ struct GodModeSheetView: View {
                         }
                     }
                 } header: {
-                    Text("7 Miniature 3D Worlds (Star to include in Widget)")
+                    Text(L10n.string("7 Miniature 3D Worlds (Star to include in Widget)"))
                 }
 
                 // 3. Major Global Cities Quick-Pick (Riyadh, Dubai, London, New York, Tokyo, ...)
                 ForEach(groupedRegions, id: \.0) { region, cities in
-                    Section("Major Cities · \(region)") {
+                    Section(L10n.format("Major Cities · %@", L10n.string(region))) {
                         ForEach(cities) { city in
                             Button {
                                 Task {
@@ -119,23 +119,23 @@ struct GodModeSheetView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(city.name)
+                                        Text(city.localizedName)
                                             .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(.primary)
-                                        Text(city.country)
+                                        Text(city.localizedCountry)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     if viewModel.homeCity?.id == city.id {
-                                        Text("My City")
+                                        Text(L10n.string("My City"))
                                             .font(.caption2.bold())
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3)
                                             .background(Color.blue.opacity(0.18), in: Capsule())
                                             .foregroundStyle(.blue)
                                     } else {
-                                        Text("Use Weather")
+                                        Text(L10n.string("Use Weather"))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -146,8 +146,8 @@ struct GodModeSheetView: View {
                 }
 
                 // 4. God Mode Sandbox Controls
-                Section("God Mode · Play With Sky & Weather") {
-                    Picker("Weather", selection: Binding(
+                Section(L10n.string("God Mode · Play With Sky & Weather")) {
+                    Picker(L10n.string("Weather"), selection: Binding(
                         get: { viewModel.displayWeather },
                         set: { viewModel.setWeatherOverride($0) }
                     )) {
@@ -159,9 +159,9 @@ struct GodModeSheetView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Time of Day")
+                            Text(L10n.string("Time of Day"))
                             Spacer()
-                            Text(WorldCatalog.formatHour12(viewModel.displayHour))
+                            Text(WorldCatalog.formatHourLocalized(viewModel.displayHour))
                                 .font(.subheadline.monospacedDigit().bold())
                                 .foregroundStyle(.secondary)
                         }
@@ -181,24 +181,24 @@ struct GodModeSheetView: View {
                         viewModel.saveCurrentStateToWidgetStore(showFeedback: true)
                         dismiss()
                     } label: {
-                        Label("Sync Current 3D World to Widget Now", systemImage: "square.grid.2x2.fill")
+                        Label(L10n.string("Sync Current 3D World to Widget Now"), systemImage: "square.grid.2x2.fill")
                     }
                     Button {
                         Task { await viewModel.syncAllWorldsLive(force: true) }
                     } label: {
-                        Label("Refresh All Global Forecasts", systemImage: "arrow.triangle.2.circlepath")
+                        Label(L10n.string("Refresh All Global Forecasts"), systemImage: "arrow.triangle.2.circlepath")
                     }
                 } header: {
-                    Text("Home Screen Widgets")
+                    Text(L10n.string("Home Screen Widgets"))
                 } footer: {
-                    Text("To add on iPhone: long-press the Home Screen, tap Edit (or +), then search \"PocketSky\" for Small & Medium widgets. Lock Screen widgets are also supported.")
+                    Text(L10n.string("To add on iPhone: long-press the Home Screen, tap Edit (or +), then search \"PocketSky\" for Small & Medium widgets. Lock Screen widgets are also supported."))
                 }
 
                 Section {
                     if let url = URL(string: viewModel.activeWeatherSnapshot.attributionURLString) {
                         Link(destination: url) {
                             HStack {
-                                Text(" Weather Data Sources")
+                                Text(L10n.string(" Weather Data Sources"))
                                 Spacer()
                                 Text(viewModel.activeWeatherSnapshot.source.badgeLabel)
                                     .font(.caption)
@@ -208,11 +208,11 @@ struct GodModeSheetView: View {
                     }
                 }
             }
-            .navigationTitle("Worlds & Cities")
+            .navigationTitle(L10n.string("Worlds & Cities"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(L10n.string("Done")) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }

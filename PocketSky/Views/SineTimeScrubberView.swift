@@ -68,16 +68,18 @@ struct SineTimeScrubberView: View {
             .frame(height: 54)
 
             HStack {
-                Text("6 AM")
+                Text(L10n.string("6 AM"))
                 Spacer()
-                Text("Noon")
+                Text(L10n.string("Noon"))
                 Spacer()
-                Text("6 PM")
+                Text(L10n.string("6 PM"))
                 Spacer()
-                Text("Midnight")
+                Text(L10n.string("Midnight"))
             }
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Color.white.opacity(0.68))
         }
+        // Keep physical left-to-right daylight curve synchronized with drag gesture in RTL locales
+        .environment(\.layoutDirection, .leftToRight)
     }
 }

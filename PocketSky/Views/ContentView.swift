@@ -27,6 +27,7 @@ struct ContentView: View {
                 }
             )
             .ignoresSafeArea()
+            .environment(\.layoutDirection, .leftToRight)
 
             // Foreground editorial UI
             VStack(spacing: 0) {
@@ -43,11 +44,13 @@ struct ContentView: View {
                             Image(systemName: viewModel.weatherMode == .localWeather ? "location.fill" : "globe")
                                 .font(.system(size: 10.5, weight: .bold))
                             if viewModel.weatherMode == .localWeather {
-                                Text(viewModel.homeCity != nil ? "My Weather · \(viewModel.homeCity!.name)" : "My Local Weather")
+                                Text(viewModel.homeCity != nil
+                                     ? L10n.format("My Weather · %@", viewModel.homeCity!.localizedName)
+                                     : L10n.string("My Local Weather"))
                             } else if viewModel.weatherMode == .sandbox {
-                                Text("Sandbox Mode")
+                                Text(L10n.string("Sandbox Mode"))
                             } else {
-                                Text("\(viewModel.activeWorldID.displayName) Live")
+                                Text(L10n.format("%@ Live", viewModel.activeWorldID.displayName))
                             }
                         }
                         .font(.system(size: 11.5, weight: .semibold))
@@ -88,7 +91,7 @@ struct ContentView: View {
                             .background(Color.black.opacity(0.28), in: Circle())
                             .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
                     }
-                    .accessibilityLabel("Worlds and Cities")
+                    .accessibilityLabel(L10n.string("Worlds and Cities"))
 
                     Spacer()
 
@@ -123,7 +126,7 @@ struct ContentView: View {
                             )
                             .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
                     }
-                    .accessibilityLabel("Toggle ambient weather sound")
+                    .accessibilityLabel(L10n.string("Toggle ambient weather sound"))
                 }
                 .padding(.horizontal, 22)
                 .padding(.bottom, 12)
@@ -140,7 +143,7 @@ struct ContentView: View {
                             Text(" Weather")
                                 .fontWeight(.semibold)
                             Text("·")
-                            Text(viewModel.weatherMode == .sandbox ? "Sandbox" : viewModel.activeWeatherSnapshot.source.badgeLabel)
+                            Text(viewModel.weatherMode == .sandbox ? L10n.string("Sandbox") : viewModel.activeWeatherSnapshot.source.badgeLabel)
                         }
                         .font(.system(size: 11))
                         .foregroundStyle(Color.white.opacity(0.58))
@@ -165,8 +168,8 @@ struct ContentView: View {
         switch viewModel.activeWorldID {
         case .zermatt:
             let dayTitle = snap.daily.indices.contains(viewModel.zermattSelectedDayIndex)
-                ? snap.daily[viewModel.zermattSelectedDayIndex].weekdayFull
-                : "Friday"
+                ? WorldCatalog.localizedWeekdayFull(snap.daily[viewModel.zermattSelectedDayIndex].weekdayFull)
+                : L10n.string("Friday")
             VStack(spacing: 4) {
                 Text(dayTitle)
                     .font(.system(size: 34, weight: .bold))
@@ -184,7 +187,7 @@ struct ContentView: View {
                     Button {
                         viewModel.selectWorld(viewModel.activeWorldID.previous)
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
@@ -193,7 +196,7 @@ struct ContentView: View {
                     }
                     Spacer()
                 }
-                Text(snap.cityName)
+                Text(snap.localizedCityName)
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white)
             }
@@ -202,7 +205,7 @@ struct ContentView: View {
         case .tokyo, .london, .arabia, .newYork, .kyoto:
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(snap.cityName)
+                    Text(snap.localizedCityName)
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(.white)
                     Text(viewModel.poeticCaption)
@@ -229,7 +232,7 @@ struct ContentView: View {
         case .tokyo, .london, .arabia, .newYork, .kyoto:
             VStack(spacing: 10) {
                 HStack {
-                    Text(WorldCatalog.formatHour12(viewModel.displayHour))
+                    Text(WorldCatalog.formatHourLocalized(viewModel.displayHour))
                         .font(.system(size: 25, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
@@ -240,7 +243,7 @@ struct ContentView: View {
                         viewModel.togglePlayDay()
                     } label: {
                         HStack(spacing: 8) {
-                            Text(viewModel.isPlayingDay ? "Pause" : "Play day")
+                            Text(L10n.string(viewModel.isPlayingDay ? "Pause" : "Play day"))
                                 .font(.system(size: 13.5, weight: .semibold))
                                 .foregroundStyle(Color(red: 0.08, green: 0.09, blue: 0.16))
                             ZStack {
@@ -275,11 +278,11 @@ struct ContentView: View {
             let days = snap.daily
             VStack(spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Snow in \(snap.cityName)")
+                    Text(L10n.format("Snow in %@", snap.localizedCityName))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(red: 0.28, green: 0.30, blue: 0.40))
                     Spacer()
-                    Text("\(max(snap.snowDepthCm, 31)) cm")
+                    Text(L10n.format("%lld cm", max(snap.snowDepthCm, 31)))
                         .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(Color(red: 0.08, green: 0.10, blue: 0.18))
                 }
@@ -292,7 +295,7 @@ struct ContentView: View {
                             viewModel.selectZermattDay(idx)
                         } label: {
                             VStack(spacing: 8) {
-                                Text(day.weekdayShort)
+                                Text(WorldCatalog.localizedWeekdayShort(forFull: day.weekdayFull, fallback: day.weekdayShort))
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(isSelected ? Color.white.opacity(0.9) : Color(red: 0.48, green: 0.51, blue: 0.62))
 
@@ -329,7 +332,7 @@ struct ContentView: View {
             .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
 
         case .peggysCove:
-            let slots = ["Now", "6 PM", "9 PM"]
+            let slots = [L10n.string("Now"), L10n.string("6 PM"), L10n.string("9 PM")]
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -338,7 +341,7 @@ struct ContentView: View {
                             .tracking(-2.5)
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text("km/h")
+                        Text(L10n.string("km/h"))
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.75))
                     }

@@ -41,7 +41,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             let placemarks = try await geocoder.geocodeAddressString(trimmed)
             guard let pm = placemarks.first, let loc = pm.location else { return nil }
             let city = pm.locality ?? pm.administrativeArea ?? pm.name ?? trimmed
-            let country = pm.country ?? "Global"
+            let country = pm.country ?? L10n.string("Global")
             let tz = pm.timeZone ?? .current
             return ResolvedPlace(coordinate: loc.coordinate, cityName: city, country: country, timeZone: tz)
         } catch {
@@ -71,8 +71,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         continuation = nil
         geocoder.reverseGeocodeLocation(loc) { placemarks, _ in
             let pm = placemarks?.first
-            let city = pm?.locality ?? pm?.administrativeArea ?? "My City"
-            let country = pm?.country ?? "Local"
+            let city = pm?.locality ?? pm?.administrativeArea ?? L10n.string("My City")
+            let country = pm?.country ?? L10n.string("Local")
             let tz = pm?.timeZone ?? .current
             pending?.resume(returning: ResolvedPlace(coordinate: loc.coordinate, cityName: city, country: country, timeZone: tz))
         }

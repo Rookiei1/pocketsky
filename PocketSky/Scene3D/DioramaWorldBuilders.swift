@@ -518,7 +518,7 @@ final class TokyoDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         neonPulse = 1.0
-        return "Neon overdrive! Tokyo lights pulsed"
+        return L10n.string("Neon overdrive! Tokyo lights pulsed")
     }
 }
 
@@ -796,7 +796,7 @@ final class ZermattDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         stokeBoost = 1.0
-        return "Fireplace stoked! Cozy warmth rising"
+        return L10n.string("Fireplace stoked! Cozy warmth rising")
     }
 }
 
@@ -1056,7 +1056,7 @@ final class PeggysCoveDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         hornFlash = 1.0
-        return "Foghorn & beacon pulse! Hold fast!"
+        return L10n.string("Foghorn & beacon pulse! Hold fast!")
     }
 }
 
@@ -1367,7 +1367,7 @@ final class KyotoDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         petalBurst = 1.0
-        return "Sakura breeze! Cherry blossoms swirling"
+        return L10n.string("Sakura breeze! Cherry blossoms swirling")
     }
 }
 
@@ -1625,7 +1625,7 @@ final class LondonDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         chimePulse = 1.0
-        return "Big Ben chimes! Westminster glowing"
+        return L10n.string("Big Ben chimes! Westminster glowing")
     }
 }
 
@@ -1902,7 +1902,7 @@ final class ArabiaDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         shimmerPulse = 1.0
-        return "Arabian light show! Skybridge & lanterns glowing"
+        return L10n.string("Arabian light show! Skybridge & lanterns glowing")
     }
 }
 
@@ -2153,6 +2153,6 @@ final class NewYorkDioramaWorld: DioramaWorld {
 
     func triggerEasterEgg() -> String {
         marqueePulse = 1.0
-        return "Midtown sparkle! Broadway & spire lit up"
+        return L10n.string("Midtown sparkle! Broadway & spire lit up")
     }
 }

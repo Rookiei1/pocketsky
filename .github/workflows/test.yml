@@ -56,6 +56,37 @@ jobs:
           ruby -c ci/signing_identity.rb
           python3 -m py_compile ci/prepare_apple_key.py ci/verify_release.py ci/render_app_icon.py
 
+      - name: Validate 9-language String Catalogs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+
+          required = {"en", "zh-Hans", "zh-Hant", "ja", "ko", "ar", "es", "fr", "de"}
+          spec_re = re.compile(r"%(?:\d+\$)?(?:lld|@)")
+
+          for rel in ("Shared/Localizable.xcstrings", "PocketSky/InfoPlist.xcstrings"):
+              path = Path(rel)
+              data = json.loads(path.read_text(encoding="utf-8"))
+              assert data.get("sourceLanguage") == "en", f"{rel}: sourceLanguage must be 'en'"
+              strings = data.get("strings", {})
+              assert strings, f"{rel}: strings table is empty"
+              for key, entry in strings.items():
+                  locs = entry.get("localizations", {})
+                  missing = required - set(locs.keys())
+                  assert not missing, f"{rel}: key {key!r} missing locales {sorted(missing)}"
+                  en_specs = sorted(spec_re.findall(locs["en"]["stringUnit"]["value"]))
+                  en_norm = sorted(re.sub(r"\d+\$", "", s) for s in en_specs)
+                  for loc in sorted(required):
+                      val = locs[loc].get("stringUnit", {}).get("value", "")
+                      assert isinstance(val, str) and val.strip(), f"{rel}: key {key!r} [{loc}] is empty"
+                      loc_norm = sorted(re.sub(r"\d+\$", "", s) for s in spec_re.findall(val))
+                      assert loc_norm == en_norm, f"{rel}: placeholder mismatch for {key!r} [{loc}]: {loc_norm} vs {en_norm}"
+              print(f"{rel}: PASSED ({len(strings)} keys x 9 locales)")
+          PY
+
       - name: Generate the Xcode project
         shell: bash
         run: |
@@ -113,8 +144,14 @@ jobs:
           assert wid_info.get("CFBundleShortVersionString") == app_info.get("CFBundleShortVersionString"), "Short version mismatch"
           assert wid_info.get("CFBundleVersion") == app_info.get("CFBundleVersion"), "Build version mismatch"
           assert wid_info.get("MinimumOSVersion") == app_info.get("MinimumOSVersion"), "MinimumOSVersion mismatch"
+          required_locs = {"en", "zh-Hans", "zh-Hant", "ja", "ko", "ar", "es", "fr", "de"}
+          assert required_locs.issubset(set(app_info.get("CFBundleLocalizations", []))), f"App missing CFBundleLocalizations: {app_info.get('CFBundleLocalizations')}"
+          assert required_locs.issubset(set(wid_info.get("CFBundleLocalizations", []))), f"Widget missing CFBundleLocalizations: {wid_info.get('CFBundleLocalizations')}"
           print("Widget Info.plist validation PASSED")
           PY
+          echo "=== Compiled .lproj localizations ==="
+          ls -d "$APP"/*.lproj || true
+          ls -d "$WIDGET"/*.lproj || true
           echo "=== Checking entitlements in built sim bundles ==="
           codesign -d --entitlements - --xml "$APP" || true
           codesign -d --entitlements - --xml "$WIDGET" || true

@@ -266,7 +266,7 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
 
     func triggerEasterEgg() -> String {
         switchPop = 0.94
-        return worlds[activeWorldID]?.triggerEasterEgg() ?? "Magic sparked!"
+        return worlds[activeWorldID]?.triggerEasterEgg() ?? L10n.string("Magic sparked!")
     }
 
     /// Captures a square 360x360 PNG composited over the sky gradient for WidgetKit Home Screen widgets.

@@ -25,6 +25,16 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - en
+          - zh-Hans
+          - zh-Hant
+          - ja
+          - ko
+          - ar
+          - es
+          - fr
+          - de
         ITSAppUsesNonExemptEncryption: false
         NSLocationWhenInUseUsageDescription: PocketSky uses your location to show your local city's live weather inside your chosen 3D diorama world.
         CFBundleURLTypes:

@@ -25,8 +25,8 @@ final class WeatherRepository {
 
         let lat = customCoordinate?.latitude ?? worldID.latitude
         let lon = customCoordinate?.longitude ?? worldID.longitude
-        let city = customCityName ?? worldID.displayName
-        let country = customCountry ?? worldID.country
+        let city = customCityName ?? worldID.englishName
+        let country = customCountry ?? worldID.englishCountry
         let tz = customTimeZone ?? (TimeZone(identifier: worldID.timeZoneIdentifier) ?? .current)
 
         // 1. Primary: Native Apple WeatherKit
@@ -137,7 +137,7 @@ final class WeatherRepository {
                 windDirectionDeg: windDeg,
                 snowDepthCm: totalSnowCm,
                 localHour: localHour,
-                poeticCaption: WorldCatalog.poeticCaption(for: worldID, weather: kind),
+                poeticCaption: WorldCatalog.poeticCaptionKey(for: worldID, weather: kind),
                 hourly: hourlyPoints.isEmpty ? WorldCatalog.syntheticHourly(baseTemp: tempC, baseWeather: kind, baseWind: windKmh) : hourlyPoints,
                 daily: dailyPoints.isEmpty ? WorldCatalog.defaultWeekly(baseTemp: tempC, weather: kind) : dailyPoints,
                 source: .appleWeatherKit,
@@ -222,7 +222,7 @@ final class WeatherRepository {
                 windDirectionDeg: cur.wind_direction_10m,
                 snowDepthCm: kind == .snow ? 22 : 0,
                 localHour: localHour,
-                poeticCaption: WorldCatalog.poeticCaption(for: worldID, weather: kind),
+                poeticCaption: WorldCatalog.poeticCaptionKey(for: worldID, weather: kind),
                 hourly: WorldCatalog.syntheticHourly(baseTemp: tempC, baseWeather: kind, baseWind: windKmh),
                 daily: WorldCatalog.defaultWeekly(baseTemp: tempC, weather: kind),
                 source: .openMeteo,

@@ -58,15 +58,15 @@ final class PocketSkyViewModel: ObservableObject {
         if weatherMode == .localWeather, let local = localWeatherSnapshot {
             return WorldWeatherSnapshot(
                 worldID: activeWorldID,
-                cityName: activeWorldID.displayName,
-                country: activeWorldID.country,
+                cityName: activeWorldID.englishName,
+                country: activeWorldID.englishCountry,
                 temperatureC: local.temperatureC,
                 weather: local.weather,
                 windKmh: local.windKmh,
                 windDirectionDeg: local.windDirectionDeg,
                 snowDepthCm: local.snowDepthCm,
                 localHour: local.localHour,
-                poeticCaption: WorldCatalog.poeticCaption(for: activeWorldID, weather: local.weather),
+                poeticCaption: WorldCatalog.poeticCaptionKey(for: activeWorldID, weather: local.weather),
                 hourly: local.hourly,
                 daily: local.daily,
                 source: local.source,
@@ -108,10 +108,12 @@ final class PocketSkyViewModel: ObservableObject {
         let snap = activeWeatherSnapshot
         if activeWorldID == .zermatt, snap.daily.indices.contains(zermattSelectedDayIndex), displayWeather == .clear {
             let hi = snap.daily[zermattSelectedDayIndex].highC
-            return hi < 0 ? "Clear and cold, minus \(abs(hi))" : "Crisp alpine sun, \(hi)°"
+            return hi < 0
+                ? L10n.format("Clear and cold, minus %lld", abs(hi))
+                : L10n.format("Crisp alpine sun, %lld°", hi)
         }
         if weatherMode == .localWeather, let homeName = snap.drivenByLocalCity {
-            return "\(homeName) weather · \(WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather))"
+            return L10n.format("%1$@ weather · %2$@", L10n.string(homeName), WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather))
         }
         return WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather)
     }
@@ -134,7 +136,7 @@ final class PocketSkyViewModel: ObservableObject {
     func toggleWorldInCollection(_ id: DioramaWorldID) {
         if selectedWorlds.contains(id) {
             guard selectedWorlds.count > 1 else {
-                showToast("Keep at least 1 world in your collection")
+                showToast(L10n.string("Keep at least 1 world in your collection"))
                 return
             }
             selectedWorlds.removeAll { $0 == id }
@@ -165,11 +167,11 @@ final class PocketSkyViewModel: ObservableObject {
     func toggleLocalVsCityMode() {
         if weatherMode == .localWeather {
             setWeatherMode(.cityLive)
-            showToast("Showing \(activeWorldID.displayName)'s own live weather")
+            showToast(L10n.format("Showing %@'s own live weather", activeWorldID.displayName))
         } else {
             setWeatherMode(.localWeather)
             if let name = localWeatherSnapshot?.cityName ?? homeCity?.name {
-                showToast("Driving \(activeWorldID.displayName) with \(name)'s weather")
+                showToast(L10n.format("Driving %1$@ with %2$@'s weather", activeWorldID.displayName, L10n.string(name)))
             }
         }
     }
@@ -260,7 +262,7 @@ final class PocketSkyViewModel: ObservableObject {
         isAudioEnabled.toggle()
         audioEngine.setEnabled(isAudioEnabled, weather: displayWeather)
         hapticLight()
-        showToast(isAudioEnabled ? "Ambient weather audio on" : "Audio muted")
+        showToast(L10n.string(isAudioEnabled ? "Ambient weather audio on" : "Audio muted"))
     }
 
     func triggerEasterEgg() {
@@ -310,7 +312,7 @@ final class PocketSkyViewModel: ObservableObject {
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
         scheduleWidgetSnapshotSave(delayMs: 320)
         if force {
-            showToast("Synced all 7 worlds (\(activeWeatherSnapshot.source.badgeLabel))")
+            showToast(L10n.format("Synced all 7 worlds (%@)", activeWeatherSnapshot.source.badgeLabel))
         }
     }
 
@@ -340,7 +342,7 @@ final class PocketSkyViewModel: ObservableObject {
 
         guard let city = chosenCity else {
             if requestGPSIfUnset {
-                showToast("Pick your home city below or allow Location")
+                showToast(L10n.string("Pick your home city below or allow Location"))
             }
             return
         }
@@ -359,7 +361,7 @@ final class PocketSkyViewModel: ObservableObject {
         applyCurrentModeToDisplay()
         audioEngine.updateWeather(displayWeather, isEnabled: isAudioEnabled)
         scheduleWidgetSnapshotSave(delayMs: 280)
-        showToast("Your weather (\(city.name)) now drives every 3D world")
+        showToast(L10n.format("Your weather (%@) now drives every 3D world", city.localizedName))
     }
 
     /// Lets the user choose ANY major city (Riyadh, Dubai, London, New York, etc.) as their Home Local Weather OR jump straight into its matching 3D world.
@@ -382,7 +384,7 @@ final class PocketSkyViewModel: ObservableObject {
         let place = await locationService.searchCity(query: query)
         isSyncingLive = false
         guard let place else {
-            showToast("Could not find \"\(query)\" — try another city name")
+            showToast(L10n.format("Could not find \"%@\" — try another city name", query))
             return false
         }
         let preset = CityPreset(
@@ -416,7 +418,7 @@ final class PocketSkyViewModel: ObservableObject {
         snap.weather = displayWeather
         snap.temperatureC = shownTemperatureC
         snap.windKmh = shownWindKmh
-        snap.poeticCaption = poeticCaption
+        snap.poeticCaption = WorldCatalog.poeticCaptionKey(for: activeWorldID, weather: displayWeather)
         store.selectedWorldID = activeWorldID
         store.saveSnapshot(snap)
 
@@ -425,7 +427,7 @@ final class PocketSkyViewModel: ObservableObject {
         }
         WidgetCenter.shared.reloadAllTimelines()
         if showFeedback {
-            showToast("Synced! Home Screen → Edit → + → PocketSky")
+            showToast(L10n.string("Synced! Home Screen → Edit → + → PocketSky"))
         }
     }
 
