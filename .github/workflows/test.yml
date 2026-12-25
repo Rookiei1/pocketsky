@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     name: Build, Unit Tests & 4-World Screenshots
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -32,11 +32,18 @@ jobs:
             exit 1
           fi
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 26.x
         shell: bash
         run: |
           set -euo pipefail
-          sudo xcode-select -s /Applications/Xcode_26.6.app
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "$XCODE_APP" ]]; then
+            ls -la /Applications | grep Xcode || true
+            echo "No Xcode 26.x found on runner" >&2
+            exit 1
+          fi
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphonesimulator --show-sdk-version

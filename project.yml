@@ -65,21 +65,17 @@ targets:
     platform: iOS
     sources:
       - path: PocketSkyWidget
+        excludes:
+          - Info.plist
+          - PocketSkyWidget.entitlements
       - path: Shared
-    info:
-      path: PocketSkyWidget/Info.plist
-      properties:
-        CFBundleDisplayName: PocketSky Widget
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rookiei1.pocketsky.widget
         PRODUCT_NAME: PocketSkyWidget
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: PocketSky Widget
+        PRODUCT_BUNDLE_PACKAGE_TYPE: XPC!
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: PocketSkyWidget/Info.plist
         TARGETED_DEVICE_FAMILY: "1"
         SDKROOT: iphoneos
         SKIP_INSTALL: YES

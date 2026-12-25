@@ -275,8 +275,8 @@ final class PocketSkyViewModel: ObservableObject {
     // MARK: - Live Apple WeatherKit & Local City Sync
 
     func initialSync() async {
+        scheduleWidgetSnapshotSave(delayMs: 350)
         if ProcessInfo.processInfo.arguments.contains("-PocketSkyShowcaseOnly") {
-            scheduleWidgetSnapshotSave(delayMs: 350)
             return
         }
         await syncAllWorldsLive(force: false)
@@ -410,7 +410,7 @@ final class PocketSkyViewModel: ObservableObject {
         }
     }
 
-    func saveCurrentStateToWidgetStore() {
+    func saveCurrentStateToWidgetStore(showFeedback: Bool = false) {
         var snap = activeWeatherSnapshot
         snap.localHour = displayHour
         snap.weather = displayWeather
@@ -424,6 +424,9 @@ final class PocketSkyViewModel: ObservableObject {
             store.saveRenderedImage(rendered, for: activeWorldID)
         }
         WidgetCenter.shared.reloadAllTimelines()
+        if showFeedback {
+            showToast("Synced! Home Screen → Edit → + → PocketSky")
+        }
     }
 
     private func showToast(_ text: String) {

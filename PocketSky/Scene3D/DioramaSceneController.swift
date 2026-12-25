@@ -276,7 +276,10 @@ final class DioramaSceneController: NSObject, SCNSceneRendererDelegate {
         guard rawSnap.size.width > 10, rawSnap.size.height > 10 else { return nil }
 
         let targetSize = CGSize(width: 360, height: 360)
-        let renderer = UIGraphicsImageRenderer(size: targetSize)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
         return renderer.image { ctx in
             let cg = ctx.cgContext
             let colors = [atmosphere.topRGB.uiColor.cgColor, atmosphere.bottomRGB.uiColor.cgColor] as CFArray

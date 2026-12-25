@@ -176,9 +176,9 @@ struct GodModeSheetView: View {
                 }
 
                 // 5. Widget & Apple Weather Attribution
-                Section("Home Screen Widgets") {
+                Section {
                     Button {
-                        viewModel.saveCurrentStateToWidgetStore()
+                        viewModel.saveCurrentStateToWidgetStore(showFeedback: true)
                         dismiss()
                     } label: {
                         Label("Sync Current 3D World to Widget Now", systemImage: "square.grid.2x2.fill")
@@ -188,6 +188,10 @@ struct GodModeSheetView: View {
                     } label: {
                         Label("Refresh All Global Forecasts", systemImage: "arrow.triangle.2.circlepath")
                     }
+                } header: {
+                    Text("Home Screen Widgets")
+                } footer: {
+                    Text("To add on iPhone: long-press the Home Screen, tap Edit (or +), then search \"PocketSky\" for Small & Medium widgets. Lock Screen widgets are also supported.")
                 }
 
                 Section {
