@@ -16,6 +16,32 @@ struct GodModeSheetView: View {
     var body: some View {
         NavigationStack {
             List {
+                // 0. Crystal-clear Concept Summary Banner
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "location.fill")
+                                .foregroundStyle(.blue)
+                            Text(viewModel.localWeatherSnapshot != nil
+                                 ? L10n.format("Weather: %@", viewModel.headerDisplayCityName)
+                                 : (viewModel.weatherMode == .localWeather
+                                    ? L10n.string("Weather: Preview (set city below)")
+                                    : L10n.format("Weather: %@", viewModel.activeWorldID.displayName)))
+                                .font(.subheadline.weight(.semibold))
+                            Image(systemName: "arrow.right")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                            Text(L10n.format("3D: %@", viewModel.activeWorldID.displayName))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.blue)
+                        }
+                        Text(L10n.string("PocketSky separates weather from scenery: your real-time local weather drives the sky, rain, snow, and temperature inside whichever 3D world you pick."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+
                 // 1. Weather Mode: My Local Weather on ANY 3D World vs World's Own Weather
                 Section {
                     Picker(L10n.string("Weather Source"), selection: Binding(
@@ -54,7 +80,7 @@ struct GodModeSheetView: View {
                             .disabled(searchQuery.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isSyncingLive)
                     }
                 } header: {
-                    Text(L10n.string("Local Weather Driver"))
+                    Text(L10n.string("1. Weather Source (Your Local Weather)"))
                 } footer: {
                     Text(L10n.string("In My Weather mode, your own city's real-time Apple Weather drives whichever 3D world you pick."))
                 }
@@ -104,7 +130,9 @@ struct GodModeSheetView: View {
                         }
                     }
                 } header: {
-                    Text(L10n.string("7 Miniature 3D Worlds (Star to include in Widget)"))
+                    Text(L10n.string("2. 3D Background World (Pick Any Region)"))
+                } footer: {
+                    Text(L10n.string("Your chosen weather plays inside any of these 7 3D scenes. Star favorites to cycle them in your widget."))
                 }
 
                 // 3. Major Global Cities Quick-Pick (Riyadh, Dubai, London, New York, Tokyo, ...)

@@ -78,6 +78,9 @@ final class PocketSkyTests: XCTestCase {
         let loaded = store.loadSnapshot(for: .london)
         XCTAssertEqual(loaded.temperatureC, 14)
         XCTAssertEqual(loaded.drivenByLocalCity, "Riyadh")
+        XCTAssertTrue(loaded.isDrivenByLocalWeather)
+        XCTAssertEqual(loaded.localizedWeatherCityName, "Riyadh")
+        XCTAssertEqual(loaded.localizedCityName, "London")
     }
 
     func testOpenMeteoWmoCodeMapping() {

@@ -91,7 +91,7 @@ struct PocketSkyWidgetEntryView: View {
             )
             VStack(alignment: .leading) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(entry.snapshot.localizedCityName)
+                    Text(entry.snapshot.localizedWeatherCityName)
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -104,8 +104,11 @@ struct PocketSkyWidgetEntryView: View {
                 HStack(spacing: 4) {
                     Image(systemName: entry.snapshot.weather.sfSymbol(isNight: env.nightFactor > 0.55))
                         .font(.system(size: 11))
-                    Text(entry.snapshot.weather.shortLabel(hour: entry.snapshot.localHour))
-                        .font(.system(size: 11.5, weight: .medium))
+                    Text(entry.snapshot.isDrivenByLocalWeather
+                         ? "\(entry.snapshot.weather.shortLabel(hour: entry.snapshot.localHour)) · \(entry.snapshot.worldID.displayName)"
+                         : entry.snapshot.weather.shortLabel(hour: entry.snapshot.localHour))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
                 }
                 .foregroundStyle(Color.white.opacity(0.9))
             }
@@ -128,13 +131,15 @@ struct PocketSkyWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.snapshot.localizedCityName)
+                        Text(entry.snapshot.localizedWeatherCityName)
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        Text(entry.snapshot.localizedPoeticCaption)
+                        Text(entry.snapshot.isDrivenByLocalWeather
+                             ? L10n.format("3D: %@", entry.snapshot.worldID.displayName)
+                             : entry.snapshot.localizedPoeticCaption)
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Color.white.opacity(0.72))
+                            .foregroundStyle(Color.white.opacity(0.75))
                             .lineLimit(1)
                     }
                     Spacer()
@@ -202,10 +207,12 @@ struct PocketSkyWidgetEntryView: View {
             Image(systemName: entry.snapshot.weather.sfSymbol(isNight: env.nightFactor > 0.55))
                 .font(.system(size: 20, weight: .semibold))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(entry.snapshot.localizedCityName) · \(entry.snapshot.temperatureC)°")
+                Text("\(entry.snapshot.localizedWeatherCityName) · \(entry.snapshot.temperatureC)°")
                     .font(.headline)
                     .lineLimit(1)
-                Text(entry.snapshot.localizedPoeticCaption)
+                Text(entry.snapshot.isDrivenByLocalWeather
+                     ? L10n.format("3D: %1$@ · %2$@", entry.snapshot.worldID.displayName, entry.snapshot.weather.shortLabel(hour: entry.snapshot.localHour))
+                     : entry.snapshot.localizedPoeticCaption)
                     .font(.caption)
                     .lineLimit(1)
             }
@@ -232,7 +239,7 @@ struct PocketSkyDioramaWidget: Widget {
             PocketSkyWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("PocketSky Diorama")
-        .description("Watch your living 3D weather world right on your Home Screen.")
+        .description("Your local weather staged inside any of 7 selectable 3D miniature worlds.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
         .contentMarginsDisabled()
     }

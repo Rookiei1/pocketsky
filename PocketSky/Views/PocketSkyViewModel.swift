@@ -104,6 +104,31 @@ final class PocketSkyViewModel: ObservableObject {
         }
     }
 
+    /// Big hero city title: shows the user's actual local weather city in My Weather mode,
+    /// otherwise the selected 3D world's city name.
+    var headerDisplayCityName: String {
+        if weatherMode == .localWeather, let local = localWeatherSnapshot {
+            return L10n.string(local.cityName)
+        }
+        return activeWorldID.displayName
+    }
+
+    /// Clearly distinguishes weather source from the chosen 3D background world.
+    var heroSubtitle: String {
+        let sceneCaption = WorldCatalog.poeticCaption(for: activeWorldID, weather: displayWeather)
+        switch weatherMode {
+        case .localWeather:
+            if localWeatherSnapshot != nil {
+                return L10n.format("3D world: %1$@ · %2$@", activeWorldID.displayName, sceneCaption)
+            }
+            return L10n.format("Preview in %1$@ · Tap to set your local weather", activeWorldID.displayName)
+        case .cityLive:
+            return L10n.format("%1$@ live weather · %2$@", activeWorldID.displayName, sceneCaption)
+        case .sandbox:
+            return L10n.format("Sandbox in %1$@ · %2$@", activeWorldID.displayName, sceneCaption)
+        }
+    }
+
     var poeticCaption: String {
         let snap = activeWeatherSnapshot
         if activeWorldID == .zermatt, snap.daily.indices.contains(zermattSelectedDayIndex), displayWeather == .clear {

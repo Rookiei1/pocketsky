@@ -334,6 +334,17 @@ public struct WorldWeatherSnapshot: Codable, Hashable, Sendable {
         L10n.string(cityName)
     }
 
+    public var isDrivenByLocalWeather: Bool {
+        drivenByLocalCity != nil
+    }
+
+    public var localizedWeatherCityName: String {
+        if let localCity = drivenByLocalCity {
+            return L10n.string(localCity)
+        }
+        return localizedCityName
+    }
+
     public var localizedPoeticCaption: String {
         if let localCity = drivenByLocalCity {
             return L10n.format("%1$@ weather · %2$@", L10n.string(localCity), WorldCatalog.poeticCaption(for: worldID, weather: weather))

@@ -35,32 +35,74 @@ struct ContentView: View {
                     .padding(.top, 10)
                     .padding(.horizontal, 22)
 
-                // Quick 1-Tap Local-Weather vs City-Live Pill
+                // Clear 2-Pill Bar: Weather Source (Local/Live) + Selectable 3D Background World
                 HStack(spacing: 8) {
                     Button {
-                        viewModel.toggleLocalVsCityMode()
+                        if viewModel.weatherMode == .localWeather && viewModel.localWeatherSnapshot == nil {
+                            showSandboxSheet = true
+                        } else {
+                            viewModel.toggleLocalVsCityMode()
+                        }
                     } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: viewModel.weatherMode == .localWeather ? "location.fill" : "globe")
+                            Image(systemName: viewModel.weatherMode == .localWeather ? "location.fill" : (viewModel.weatherMode == .sandbox ? "slider.horizontal.3" : "globe"))
                                 .font(.system(size: 10.5, weight: .bold))
                             if viewModel.weatherMode == .localWeather {
-                                Text(viewModel.homeCity != nil
-                                     ? L10n.format("My Weather · %@", viewModel.homeCity!.localizedName)
-                                     : L10n.string("My Local Weather"))
+                                if let city = viewModel.localWeatherSnapshot?.cityName ?? viewModel.homeCity?.name {
+                                    Text(L10n.format("Weather: %@", L10n.string(city)))
+                                        .lineLimit(1)
+                                } else {
+                                    Text(L10n.string("Set My City"))
+                                        .lineLimit(1)
+                                }
                             } else if viewModel.weatherMode == .sandbox {
                                 Text(L10n.string("Sandbox Mode"))
+                                    .lineLimit(1)
                             } else {
                                 Text(L10n.format("%@ Live", viewModel.activeWorldID.displayName))
+                                    .lineLimit(1)
                             }
                         }
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            (viewModel.weatherMode == .localWeather && viewModel.localWeatherSnapshot == nil)
+                                ? Color.orange.opacity(0.45)
+                                : Color.black.opacity(0.24),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().stroke(
+                                (viewModel.weatherMode == .localWeather && viewModel.localWeatherSnapshot == nil)
+                                    ? Color.orange.opacity(0.75)
+                                    : Color.white.opacity(0.20),
+                                lineWidth: 1
+                            )
+                        )
+                    }
+
+                    Button {
+                        showSandboxSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "cube.fill")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(L10n.format("3D: %@", viewModel.activeWorldID.displayName))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
                         .padding(.vertical, 5.5)
                         .background(Color.black.opacity(0.24), in: Capsule())
                         .overlay(Capsule().stroke(Color.white.opacity(0.20), lineWidth: 1))
                     }
-                    Spacer()
+
+                    Spacer(minLength: 0)
                 }
                 .padding(.top, 8)
                 .padding(.horizontal, 22)
@@ -175,9 +217,11 @@ struct ContentView: View {
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.22), radius: 8, y: 2)
-                Text(viewModel.poeticCaption)
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.84))
+                Text(viewModel.heroSubtitle)
+                    .font(.system(size: 13.5, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.86))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity)
 
@@ -196,21 +240,24 @@ struct ContentView: View {
                     }
                     Spacer()
                 }
-                Text(snap.localizedCityName)
+                Text(viewModel.headerDisplayCityName)
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
             }
             .frame(height: 38)
 
         case .tokyo, .london, .arabia, .newYork, .kyoto:
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(snap.localizedCityName)
+                    Text(viewModel.headerDisplayCityName)
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(viewModel.poeticCaption)
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(0.82))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Text(viewModel.heroSubtitle)
+                        .font(.system(size: 13.5, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.84))
                         .lineLimit(2)
                 }
                 Spacer()
@@ -278,7 +325,7 @@ struct ContentView: View {
             let days = snap.daily
             VStack(spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(L10n.format("Snow in %@", snap.localizedCityName))
+                    Text(L10n.format("Snow in %@", viewModel.headerDisplayCityName))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color(red: 0.28, green: 0.30, blue: 0.40))
                     Spacer()
@@ -359,9 +406,10 @@ struct ContentView: View {
                     }
                 }
 
-                Text(viewModel.poeticCaption)
-                    .font(.system(size: 14.5, weight: .regular))
+                Text(viewModel.heroSubtitle)
+                    .font(.system(size: 14, weight: .regular))
                     .foregroundStyle(Color.white.opacity(0.86))
+                    .lineLimit(2)
 
                 HStack(spacing: 4) {
                     ForEach(Array(slots.enumerated()), id: \.offset) { idx, label in
