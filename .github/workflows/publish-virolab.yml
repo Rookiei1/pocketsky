@@ -135,7 +135,7 @@ jobs:
   ship:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && inputs.operation != 'register_bundle_id'
     name: ViroLab - ${{ inputs.operation }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 75
     env:
       RELEASE_OPERATION: ${{ inputs.operation }}
