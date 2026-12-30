@@ -122,7 +122,7 @@ jobs:
   ship:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && inputs.operation != 'register_bundle_id'
     name: WokVerse - ${{ inputs.operation }}
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 75
     env:
       RELEASE_OPERATION: ${{ inputs.operation }}
