@@ -1,0 +1,252 @@
+name: Publish ViroLab (iOS)
+run-name: "${{ inputs.operation }} · ViroLab"
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "register_bundle_id, diagnose, bootstrap, or release ViroLab to TestFlight"
+        type: choice
+        required: true
+        default: register_bundle_id
+        options:
+          - register_bundle_id
+          - diagnose
+          - bootstrap
+          - release
+      virolab_ref:
+        description: "Branch or commit of Rookiei1/ViroLab to publish"
+        type: string
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virolab-publish-bridge
+  cancel-in-progress: false
+
+jobs:
+  register_bundle_id:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && inputs.operation == 'register_bundle_id'
+    name: Register Developer Bundle ID (com.rookiei1.virolab)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - name: Install PyJWT and cryptography
+        run: python3 -m pip install --quiet PyJWT cryptography requests
+
+      - name: Register or verify com.rookiei1.virolab via App Store Connect API
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, time, jwt, requests
+
+          key_id = os.environ["ASC_KEY_ID"].strip()
+          issuer_id = os.environ["ASC_ISSUER_ID"].strip()
+          private_key = os.environ["ASC_PRIVATE_KEY"].strip()
+          if "\n" not in private_key and "\\n" in private_key:
+              private_key = private_key.replace("\\n", "\n")
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": issuer_id, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+              private_key,
+              algorithm="ES256",
+              headers={"kid": key_id, "typ": "JWT"},
+          )
+          headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+          bundle_id = "com.rookiei1.virolab"
+
+          r = requests.get(
+              "https://api.appstoreconnect.apple.com/v1/bundleIds",
+              params={"filter[identifier]": bundle_id},
+              headers=headers,
+              timeout=30,
+          )
+          r.raise_for_status()
+          existing = [item for item in r.json().get("data", []) if item["attributes"]["identifier"] == bundle_id]
+          if existing:
+              bid_id = existing[0]["id"]
+              print(f"Bundle ID already registered: id={bid_id} identifier={bundle_id}")
+          else:
+              payload = {
+                  "data": {
+                      "type": "bundleIds",
+                      "attributes": {
+                          "identifier": bundle_id,
+                          "name": "ViroLab",
+                          "platform": "IOS",
+                      },
+                  }
+              }
+              c = requests.post(
+                  "https://api.appstoreconnect.apple.com/v1/bundleIds",
+                  json=payload,
+                  headers=headers,
+                  timeout=30,
+              )
+              if c.status_code >= 400:
+                  raise SystemExit(f"Failed to register Bundle ID ({c.status_code}): {c.text}")
+              created = c.json()["data"]
+              bid_id = created["id"]
+              print(f"Registered Bundle ID: id={bid_id} identifier={bundle_id}")
+
+          # Ensure In-App Purchase capability is enabled
+          cap_payload = {
+              "data": {
+                  "type": "bundleIdCapabilities",
+                  "attributes": {"capabilityType": "IN_APP_PURCHASE"},
+                  "relationships": {
+                      "bundleId": {"data": {"type": "bundleIds", "id": bid_id}}
+                  }
+              }
+          }
+          cap_r = requests.post(
+              "https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities",
+              json=cap_payload,
+              headers=headers,
+              timeout=30,
+          )
+          if cap_r.status_code < 400:
+              print("Enabled IN_APP_PURCHASE capability.")
+          else:
+              print(f"IN_APP_PURCHASE capability check ({cap_r.status_code}): {cap_r.text[:200]}")
+
+          app_r = requests.get(
+              "https://api.appstoreconnect.apple.com/v1/apps",
+              params={"filter[bundleId]": bundle_id},
+              headers=headers,
+              timeout=30,
+          )
+          app_r.raise_for_status()
+          apps = app_r.json().get("data", [])
+          if apps:
+              print(f"App Store Connect app exists: id={apps[0]['id']} name={apps[0]['attributes'].get('name')}")
+          else:
+              print("App Store Connect app record does not exist yet (create via appstoreconnect.apple.com/apps).")
+          PY
+
+  ship:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && inputs.operation != 'register_bundle_id'
+    name: ViroLab - ${{ inputs.operation }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      RELEASE_OPERATION: ${{ inputs.operation }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD_NEXT }}
+      SIGNING_CERTIFICATE_ID: ${{ secrets.SIGNING_CERTIFICATE_ID }}
+      SIGNING_STORE_URL: ${{ secrets.SIGNING_STORE_URL }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Checkout Rookiei1/ViroLab
+        uses: actions/checkout@v4
+        with:
+          repository: Rookiei1/ViroLab
+          ref: ${{ inputs.virolab_ref }}
+          persist-credentials: false
+
+      - name: Reject secret-shaped files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '\.(p8|p12|mobileprovision|cer|pem|env)$'; then
+            echo "Refusing to run with key or profile files in the repository."
+            exit 1
+          fi
+
+      - name: Prepare Apple API key
+        run: python3 ci/prepare_credentials.py
+
+      - name: Prepare read-only SSH access to private signing store
+        shell: bash
+        env:
+          SIGNING_DEPLOY_KEY: ${{ secrets.SIGNING_DEPLOY_KEY }}
+          SIGNING_STORE_URL: ${{ secrets.SIGNING_STORE_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$SIGNING_STORE_URL" ]]; then
+            echo "::add-mask::$SIGNING_STORE_URL"
+          fi
+          if [[ -n "$SIGNING_DEPLOY_KEY" ]]; then
+            mkdir -p "$HOME/.ssh"
+            chmod 700 "$HOME/.ssh"
+            printf '%s\n' "$SIGNING_DEPLOY_KEY" | tr -d '\r' > "$HOME/.ssh/virolab_signing"
+            chmod 600 "$HOME/.ssh/virolab_signing"
+            echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> "$HOME/.ssh/known_hosts"
+            printf 'Host github.com\n  IdentityFile ~/.ssh/virolab_signing\n  IdentitiesOnly yes\n' >> "$HOME/.ssh/config"
+          fi
+
+      - name: Select Xcode 26.x and show SDKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "$XCODE_APP" ]]; then
+            ls -la /Applications | grep Xcode || true
+            echo "No Xcode 26.x found on runner" >&2
+            exit 1
+          fi
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP"
+          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Set up Ruby and pinned fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Validate fastlane syntax, icon, 9-language catalogs, and 3D bindings
+        run: |
+          set -euo pipefail
+          ruby -c fastlane/Fastfile
+          python3 ci/validate_project.py
+
+      - name: Generate Xcode project
+        if: inputs.operation == 'release'
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate --spec project.yml
+
+      - name: Run Fastlane operation
+        timeout-minutes: 55
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/logs
+          bundle exec fastlane ios "${{ inputs.operation }}" 2>&1 | tee build/logs/release.log
+
+      - name: Keep IPA and non-sensitive diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViroLab-TestFlight-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            build/ios/ipa/*.ipa
+            build/logs/**
+            build/release-result.json
+            fastlane/report.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Clean temporary signing credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/ViroLab-ASC.p8" "$HOME/.ssh/virolab_signing"
+          rm -rf "$RUNNER_TEMP/virolab-profiles"
+          security delete-keychain fastlane_tmp_keychain >/dev/null 2>&1 || true
